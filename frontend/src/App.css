@@ -344,7 +344,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .empty-messages > span:last-child { font-size: 10px; }
 .empty-mark { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 5px; border: 1px solid #e9b8c9; border-radius: 15px 15px 15px 5px; color: var(--accent); background: #fff4f7; font-size: 18px; }
 .message-row { position: relative; width: fit-content; max-width: min(78%, 680px); display: flex; align-items: flex-end; gap: 8px; margin: 2px 0; }
-.message-row.own-message { align-self: flex-end; }
+.message-row.own-message { margin-left: auto; }
+.message-row:not(.own-message) { margin-right: auto; }
 .message-avatar { width: 27px; height: 27px; flex: 0 0 auto; margin-bottom: 3px; color: #1e2c3f; background: var(--blush); font-size: 10px; }
 .message-content { position: relative; min-width: 70px; max-width: 100%; }
 .message-bubble { min-width: 70px; padding: 9px 12px 6px; border: 1px solid var(--line); border-radius: 16px 16px 16px 5px; color: var(--text); background: var(--incoming); }
@@ -366,9 +367,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .own-message .quoted-message { background: rgba(255, 255, 255, 0.12); }
 .own-message .quoted-message strong, .own-message .quoted-message span { color: #ffffff; }
 .message-tools { position: absolute; top: -13px; right: 4px; z-index: 2; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); opacity: 0; pointer-events: none; transition: opacity 120ms ease, transform 120ms ease; transform: translateY(3px); }
-.message-content:hover .message-tools, .message-content:focus-within .message-tools { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.message-row:hover .message-tools, .message-row:focus-within .message-tools { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .quick-reaction, .message-tool { width: 23px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; color: #334155; background: transparent; font-size: 12px; cursor: pointer; }
 .message-tool { color: var(--muted); font-size: 16px; }
+.message-tool:disabled { color: var(--faint); cursor: not-allowed; opacity: 0.55; }
 .pin-tool.pinned { color: var(--accent); background: var(--surface-active); }
 .message-tool:hover, .quick-reaction:hover { background: var(--panel-raised); }
 .delete-tool:hover { color: #b91c1c; }
@@ -722,7 +724,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .composer { border-radius: 22px; box-shadow: 0 8px 26px rgba(30, 44, 63, 0.07); }
 .message-row { animation: messageArrive 240ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
 .message-tools { background: var(--panel); }
-.message-content:hover .message-tools, .message-content:focus-within .message-tools { transform: translateY(0); }
 .pinned-banner { position: relative; z-index: 1; background: var(--surface-soft); }
 .pinned-content { border-radius: 9px; }
 .navigation-rail { background: var(--rail); }

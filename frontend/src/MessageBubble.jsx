@@ -65,6 +65,16 @@ export default function MessageBubble({
           <footer className="message-meta">
             <time dateTime={message.timestamp}>{formatMessageTime(message.timestamp)}</time>
             {isOwn && <Receipt status={message.status || 'sent'} />}
+            <button
+              aria-label={isOwn ? 'Delete message' : 'You can only delete your own messages'}
+              className="message-tool delete-tool"
+              disabled={!isOwn}
+              onClick={() => onDelete(message)}
+              title={isOwn ? 'Delete message' : 'You can only delete your own messages'}
+              type="button"
+            >
+              ×
+            </button>
           </footer>
         </div>
         <div className="message-tools" aria-label="Message actions">
@@ -82,7 +92,6 @@ export default function MessageBubble({
           <button aria-label="Reply to message" className="message-tool" onClick={() => onReply(message)} title="Reply" type="button">↶</button>
           <button aria-label="Copy message" className="message-tool" onClick={() => onCopy(message)} title="Copy" type="button">⧉</button>
           <button aria-label={pinned ? 'Unpin message' : 'Pin message'} className={`message-tool pin-tool${pinned ? ' pinned' : ''}`} onClick={() => onPin(message)} title={pinned ? 'Unpin' : 'Pin'} type="button">⌖</button>
-          {isOwn && <button aria-label="Delete message" className="message-tool delete-tool" onClick={() => onDelete(message)} title="Delete" type="button">×</button>}
         </div>
         {message.reactions?.length > 0 && (
           <div className="reaction-list" aria-label="Message reactions">
