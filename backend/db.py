@@ -310,6 +310,69 @@ def get_user_profile(username):
     return _row_dict(user) if user else None
 
 
+def delete_user(username):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    try:
+        _execute(cursor, "SELECT 1 FROM users WHERE username = ?", (username,))
+        if cursor.fetchone() is None:
+            return False
+
+        message_ids = (
+            "(SELECT id FROM messages WHERE sender = ? "
+            "OR room IN (SELECT room FROM direct_conversations WHERE user_a = ? OR user_b = ?))"
+        )
+        message_params = (username, username, username)
+        for table in ("message_attachments", "message_reactions", "message_receipts"):
+            _execute(
+                cursor,
+                f"DELETE FROM {table} WHERE message_id IN {message_ids}",
+                message_params,
+            )
+        _execute(
+            cursor,
+            f"DELETE FROM pinned_messages WHERE pinned_by = ? OR message_id IN {message_ids}",
+            (username, *message_params),
+        )
+        _execute(
+            cursor,
+            "DELETE FROM message_reactions WHERE username = ?",
+            (username,),
+        )
+        _execute(
+            cursor,
+            "DELETE FROM message_receipts WHERE recipient = ?",
+            (username,),
+        )
+        _execute(
+            cursor,
+            "DELETE FROM message_attachments WHERE uploaded_by = ?",
+            (username,),
+        )
+        _execute(
+            cursor,
+            "DELETE FROM messages WHERE sender = ? OR room IN "
+            "(SELECT room FROM direct_conversations WHERE user_a = ? OR user_b = ?)",
+            (username, username, username),
+        )
+        _execute(
+            cursor,
+            "DELETE FROM direct_conversations WHERE user_a = ? OR user_b = ?",
+            (username, username),
+        )
+        _execute(cursor, "DELETE FROM group_rooms WHERE created_by = ?", (username,))
+        _execute(cursor, "DELETE FROM conversation_reads WHERE username = ?", (username,))
+        _execute(cursor, "DELETE FROM users WHERE username = ?", (username,))
+        connection.commit()
+        return cursor.rowcount > 0
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+
 def update_user_profile(username, new_username, bio):
     connection = get_db_connection()
     cursor = _cursor(connection)

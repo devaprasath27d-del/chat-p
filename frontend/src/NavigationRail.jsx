@@ -5,6 +5,11 @@ export default function NavigationRail({
   onOpenProfile,
   profileActive,
 }) {
+  const handleToggleNavigation = () => {
+    if (profileActive) onOpenChats();
+    else onOpenProfile();
+  };
+
   return (
     <nav className="navigation-rail" aria-label="Main navigation">
       <button aria-label="REISHI home" className="rail-brand" onClick={onOpenChats} type="button">R</button>
@@ -19,33 +24,12 @@ export default function NavigationRail({
         aria-label={`View profile for ${currentUser}`}
         aria-pressed={profileActive}
         className={`rail-user${profileActive ? ' active' : ''}`}
-        onClick={onOpenProfile}
+        onClick={handleToggleNavigation}
         title={`Profile: ${currentUser}`}
         type="button"
       >
-
-
-
-        
         {(currentUser || '?').slice(0, 1).toUpperCase()}
       </button>
     </nav>
   );
 }
-   
-   
-   
-
-
-
-
-
-
-
-
-
-
-
-
-
-

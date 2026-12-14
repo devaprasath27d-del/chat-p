@@ -99,9 +99,11 @@ function ProfilePage({
   connectionState,
   isLoading,
   isSaving,
+  isDeleting,
   onBack,
   onLogout,
   onSave,
+  onDeleteAccount,
 }) {
   const [editing, setEditing] = useState(false);
   const [bio, setBio] = useState(profile?.bio || '');
@@ -205,7 +207,10 @@ function ProfilePage({
               </button>
             </section>
           )}
-          <button className="profile-logout" onClick={onLogout} type="button">Sign out</button>
+          <button className="profile-logout" onClick={onLogout} type="button">Log out</button>
+          <button className="profile-signout" disabled={isDeleting} onClick={onDeleteAccount} type="button">
+            {isDeleting ? 'Deleting…' : 'Delete account'}
+          </button>
         </section>
       </div>
     </main>
@@ -224,6 +229,7 @@ function App() {
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(Boolean(token));
   const [profileSaving, setProfileSaving] = useState(false);
+  const [profileDeleting, setProfileDeleting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeRoom, setActiveRoom] = useState('');
@@ -835,6 +841,21 @@ function App() {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    if (!window.confirm('Delete your account, messages, and private conversations? This cannot be undone.')) return;
+    setProfileDeleting(true);
+    try {
+      await apiRequest('/api/profile', token, { method: 'DELETE' });
+      logout();
+      setNotice('Your account has been deleted.');
+    } catch (deleteError) {
+      if (deleteError.status === 401 || deleteError.status === 422) logout();
+      setError(deleteError.message);
+    } finally {
+      setProfileDeleting(false);
+    }
+  };
+
   const handleOpenChats = () => {
     setProfileOpen(false);
     setMobileView('sidebar');
@@ -893,9 +914,11 @@ function App() {
             key={profile?.username || 'profile-pending'}
             connectionState={connectionState}
             currentUser={currentUser}
+            isDeleting={profileDeleting}
             isLoading={profileLoading}
             isSaving={profileSaving}
             onBack={handleOpenChats}
+            onDeleteAccount={handleDeleteAccount}
             onLogout={logout}
             onSave={handleSaveProfile}
             profile={profile}

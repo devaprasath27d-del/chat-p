@@ -19,6 +19,7 @@ from db import (
     create_direct_conversation,
     create_group_room,
     create_user,
+    delete_user,
     delete_message,
     direct_room_id,
     fetch_messages,
@@ -52,6 +53,14 @@ app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY") or app.config["S
 allowed_origins = [origin.strip() for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "*").split(",") if origin.strip()]
 CORS(app, origins=allowed_origins)
 jwt = JWTManager(app)
+
+
+@jwt.token_in_blocklist_loader
+def token_belongs_to_deleted_account(_jwt_header, jwt_payload):
+    username = jwt_payload.get("sub")
+    return not isinstance(username, str) or username not in get_usernames((username,))
+
+
 socketio = SocketIO(
     app,
     cors_allowed_origins=allowed_origins,
@@ -226,6 +235,17 @@ def profile():
     if not user:
         return jsonify({"error": "Profile not found"}), 404
     return jsonify(user)
+
+
+@app.delete("/api/profile")
+@jwt_required()
+def delete_profile():
+    username = get_jwt_identity()
+    if not delete_user(username):
+        return jsonify({"error": "Profile not found"}), 404
+    for sid in tuple(user_sids.get(username, ())):
+        socketio.server.disconnect(sid)
+    return jsonify({"message": "Account deleted"})
 
 
 @app.put("/api/profile")

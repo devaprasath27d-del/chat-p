@@ -220,7 +220,7 @@ export default function Sidebar({
       <footer className="sidebar-footer">
         <span className="footer-status" />
         <span>A little closer, every day</span>
-        <button aria-label="Sign out" onClick={onLogout} type="button">Sign out</button>
+        <button aria-label="Sign out" onClick={onLogout} type="button">Log out</button>
       </footer>
     </aside>
   );
