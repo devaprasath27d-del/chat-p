@@ -237,6 +237,15 @@ def profile():
     return jsonify(user)
 
 
+@app.get("/api/users/<username>/profile")
+@jwt_required()
+def user_profile(username):
+    user = get_user_profile(username)
+    if not user:
+        return jsonify({"error": "Profile not found"}), 404
+    return jsonify(user)
+
+
 @app.delete("/api/profile")
 @jwt_required()
 def delete_profile():

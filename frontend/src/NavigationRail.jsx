@@ -1,3 +1,4 @@
+
 export default function NavigationRail({
   currentUser,
   onOpenChats,
@@ -14,7 +15,9 @@ export default function NavigationRail({
     <nav className="navigation-rail" aria-label="Main navigation">
       <button aria-label="REISHI home" className="rail-brand" onClick={onOpenChats} type="button">R</button>
       <button aria-label="Chats" className={`rail-action${profileActive ? '' : ' active'}`} onClick={onOpenChats} title="Chats" type="button">
-        <span aria-hidden="true">▤</span>
+        <span class="material-symbols-outlined" >
+       m  
+      </span>
       </button>
       <button aria-label="Open command palette" className="rail-action" onClick={onOpenCommands} title="Search and jump (Ctrl/⌘ K)" type="button">
         <span aria-hidden="true">⌕</span>

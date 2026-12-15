@@ -44,6 +44,7 @@ export default function ChatWindow({
   onMarkRead,
   onBack,
   onToggleInfo,
+  onViewProfile,
 }) {
   const [draft, setDraft] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -306,10 +307,20 @@ export default function ChatWindow({
     <main className="chat-window">
       <header className="chat-header">
         <button aria-label="Back to conversations" className="mobile-back" onClick={onBack} type="button">‹</button>
-        <span className={`header-avatar${conversation.kind === 'group' ? ' group-avatar' : ''}`}>
-          {conversation.kind === 'direct' ? (conversation.name || '?').slice(0, 1).toUpperCase() : '◎'}
-          {conversation.kind === 'direct' && <i className={conversation.online ? 'online' : ''} />}
-        </span>
+        {conversation.kind === 'direct' ? (
+          <button
+            aria-label={`View profile for ${conversation.name}`}
+            className="header-avatar header-avatar-button"
+            onClick={() => onViewProfile(conversation.username || conversation.name)}
+            title={`View profile for ${conversation.name}`}
+            type="button"
+          >
+            {(conversation.name || '?').slice(0, 1).toUpperCase()}
+            <i className={conversation.online ? 'online' : ''} />
+          </button>
+        ) : (
+          <span className="header-avatar group-avatar">◎</span>
+        )}
         <div className="chat-header-copy">
           <h1>{conversation.name || conversation.room}</h1>
           <p className={participantTyping ? 'typing-copy' : ''}>

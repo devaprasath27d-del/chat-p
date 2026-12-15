@@ -327,6 +327,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .drawer-media-grid { display: grid; gap: 6px; }
 .drawer-media-item { overflow: hidden; padding: 7px 8px; border-radius: 8px; color: var(--text); background: var(--surface-soft); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .header-avatar { position: relative; width: 39px; height: 39px; flex: 0 0 auto; font-size: 14px; }
+.header-avatar-button { padding: 0; border: 0; cursor: pointer; transition: box-shadow 140ms ease, transform 140ms ease; }
+.header-avatar-button:hover { transform: translateY(-1px); box-shadow: 0 0 0 3px var(--surface-active); }
+.header-avatar-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .header-avatar i { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: #9aadb4; }
 .header-avatar i.online { background: var(--success); }
 .chat-header-copy { min-width: 0; flex: 1; }

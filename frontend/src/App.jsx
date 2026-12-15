@@ -18,7 +18,8 @@ async function apiRequest(path, token, options = {}) {
   const response = await fetch(`${BACKEND_URL}${path}`, { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(data.error || data.message || 'The request could not be completed');
+    const responseDetails = `Request failed with status ${response.status}${response.statusText ? `: ${response.statusText}` : ''}`;
+    const error = new Error(data.error || data.message || data.msg || responseDetails);
     error.status = response.status;
     throw error;
   }
@@ -217,6 +218,62 @@ function ProfilePage({
   );
 }
 
+function ContactProfilePage({ username, profile, isLoading, online, onBack }) {
+  const lastSeen = profile?.last_seen
+    ? new Date(profile.last_seen).toLocaleString()
+    : 'Not available';
+
+  return (
+    <main className="chat-window profile-page">
+      <header className="profile-header">
+        <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
+        <div>
+          <p>CONTACT PROFILE</p>
+          <h1>Profile</h1>
+        </div>
+      </header>
+      <div className="profile-content">
+        <section className="profile-card" aria-labelledby="contact-profile-name">
+          <div className="profile-identity">
+            <span className="profile-avatar" aria-hidden="true">
+              {(profile?.username || username || '?').slice(0, 1).toUpperCase()}
+            </span>
+            <h2 id="contact-profile-name">{profile?.username || username}</h2>
+            <p>Reishi member</p>
+          </div>
+          <div className="profile-details">
+            <div className="profile-detail">
+              <span>Username</span>
+              <strong>{isLoading ? 'Loading…' : profile?.username || username}</strong>
+            </div>
+            <div className="profile-detail">
+              <span>Connection</span>
+              <strong className="profile-connection">
+                <i className={online ? 'online' : ''} />
+                {online ? 'Online' : 'Offline'}
+              </strong>
+            </div>
+            {!online && (
+              <div className="profile-detail">
+                <span>Last active</span>
+                <strong>{isLoading ? 'Loading…' : lastSeen}</strong>
+              </div>
+            )}
+          </div>
+          <section className="profile-bio">
+            <h3>Bio</h3>
+            <p>{isLoading
+              ? 'Loading…'
+              : profile && 'bio' in profile
+                ? profile.bio || 'No bio added yet.'
+                : 'Bio unavailable.'}</p>
+          </section>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('reishi-theme') || 'light');
   const [isRegisterPage, setIsRegisterPage] = useState(false);
@@ -231,6 +288,9 @@ function App() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileDeleting, setProfileDeleting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [contactProfileUsername, setContactProfileUsername] = useState('');
+  const [contactProfile, setContactProfile] = useState(null);
+  const [contactProfileLoading, setContactProfileLoading] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeRoom, setActiveRoom] = useState('');
   const [messages, setMessages] = useState([]);
@@ -382,6 +442,8 @@ function App() {
     setCurrentUser('');
     setProfile(null);
     setProfileOpen(false);
+    setContactProfileUsername('');
+    setContactProfile(null);
     setConversations([]);
     setMessages([]);
     setDirectoryUsers([]);
@@ -397,6 +459,36 @@ function App() {
     attachmentObjectUrlsRef.current.clear();
     attachmentUrlCacheRef.current.clear();
   }, [activeRoom, stopTyping]);
+
+  useEffect(() => {
+    if (!token || !contactProfileUsername) return undefined;
+    let active = true;
+    const loadContactProfile = async () => {
+      try {
+        return await apiRequest(`/api/users/${encodeURIComponent(contactProfileUsername)}/profile`, token);
+      } catch (loadError) {
+        if (loadError.status !== 404) throw loadError;
+        const users = await apiRequest(`/api/users?search=${encodeURIComponent(contactProfileUsername)}`, token);
+        const user = users.find((item) => item.username === contactProfileUsername);
+        if (!user) throw new Error('Profile not found');
+        return user;
+      }
+    };
+    loadContactProfile()
+      .then((data) => {
+        if (active) setContactProfile(data);
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+        setContactProfileUsername('');
+      })
+      .finally(() => {
+        if (active) setContactProfileLoading(false);
+      });
+    return () => { active = false; };
+  }, [contactProfileUsername, logout, token]);
 
   const handleAuthSubmit = async (username, password, registerMode) => {
     setError('');
@@ -642,6 +734,7 @@ function App() {
 
   const handleSelectConversation = (conversation) => {
     setProfileOpen(false);
+    setContactProfileUsername('');
     if (conversation.room !== activeRoom) {
       stopTyping(activeRoom);
       setMessages([]);
@@ -802,6 +895,7 @@ function App() {
   };
 
   const handleOpenProfile = () => {
+    setContactProfileUsername('');
     setProfileOpen(true);
     setInfoOpen(false);
     setMobileView('chat');
@@ -858,7 +952,18 @@ function App() {
 
   const handleOpenChats = () => {
     setProfileOpen(false);
+    setContactProfileUsername('');
     setMobileView('sidebar');
+  };
+
+  const handleViewContactProfile = (username) => {
+    if (!username) return;
+    setProfileOpen(false);
+    setContactProfile(null);
+    setContactProfileLoading(true);
+    setContactProfileUsername(username);
+    setInfoOpen(false);
+    setMobileView('chat');
   };
 
   const jumpToMessage = (messageId) => {
@@ -886,7 +991,7 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen && !profileOpen ? ' with-info' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen && !contactProfileUsername ? ' with-info' : ''}`}>
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
@@ -909,7 +1014,15 @@ function App() {
           theme={theme}
           users={directoryUsers}
         />
-        {profileOpen ? (
+        {contactProfileUsername ? (
+          <ContactProfilePage
+            isLoading={contactProfileLoading}
+            onBack={handleOpenChats}
+            online={Boolean(contactProfile?.online ?? activeConversation?.online)}
+            profile={contactProfile}
+            username={contactProfileUsername}
+          />
+        ) : profileOpen ? (
           <ProfilePage
             key={profile?.username || 'profile-pending'}
             connectionState={connectionState}
@@ -941,13 +1054,14 @@ function App() {
             onReply={setReplyTarget}
             onSendMessage={handleSendMessage}
             onTyping={handleTyping}
+            onViewProfile={handleViewContactProfile}
             onlineUsers={onlineUsers}
             replyTarget={replyTarget}
             pinnedMessage={pinnedMessages[activeRoom] || null}
             typingUsers={typingUsers}
           />
         )}
-        {infoOpen && !profileOpen && (
+        {infoOpen && !profileOpen && !contactProfileUsername && (
           <ConversationDrawer
             conversation={activeConversation}
             messages={messages}
