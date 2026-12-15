@@ -197,12 +197,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   background: var(--rail);
 }
 .sidebar-topbar {
-  height: 68px;
+  height: 45px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--line);
 }
 .sidebar-top-actions { min-width: 0; display: flex; align-items: center; gap: 9px; }
@@ -348,7 +348,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .sidebar-footer button:hover { color: var(--text); }
 
 .chat-window { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--pane); }
-.chat-header { height: 68px; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.chat-header { height: 45px; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .pinned-banner { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 7px 22px; border-bottom: 1px solid var(--line); background: var(--surface-soft); animation: authEnter 220ms ease both; }
 .pinned-banner.collapsed { min-height: 34px; padding-block: 3px; }
 .pin-symbol { width: 27px; height: 27px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 9px; color: var(--accent); background: var(--surface-active); }
@@ -383,7 +383,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .header-avatar i { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: #9aadb4; }
 .header-avatar i.online { background: var(--success); }
 .chat-header-copy { min-width: 0; flex: 1; }
-.chat-header-copy h1 { margin: 0; overflow: hidden; color: var(--text); font-size: 14px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.chat-header-copy h1 { margin: 0; overflow: hidden; color: var(--text); font-size: 10px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
 .chat-header-copy p { margin: 4px 0 0; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .chat-header-copy p.typing-copy { color: #397f70; }
 .call-actions { display: flex; gap: 6px; }

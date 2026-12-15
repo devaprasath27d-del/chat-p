@@ -320,7 +320,15 @@ export default function ChatWindow({
             <i className={conversation.online ? 'online' : ''} />
           </button>
         ) : (
-          <span className="header-avatar group-avatar">◎</span>
+          <button
+            aria-label="Conversation details"
+            className="header-avatar header-avatar-button group-avatar"
+            onClick={onToggleInfo}
+            title="Conversation details"
+            type="button"
+          >
+            ◎
+          </button>
         )}
         <div className="chat-header-copy">
           <h1>{conversation.name || conversation.room}</h1>
@@ -338,8 +346,7 @@ export default function ChatWindow({
             <button aria-label={`Start video call with ${conversation.name}`} onClick={() => onStartCall('video')} title="Video call" type="button">▣</button>
           </div>
         )}
-        <button aria-label="Conversation details" className="details-button" onClick={onToggleInfo} title="Conversation details" type="button">ⓘ</button>
-      </header>
+              </header>
 
       {pinnedMessage && (
         <div className={`pinned-banner${pinCollapsed ? ' collapsed' : ''}`}>
