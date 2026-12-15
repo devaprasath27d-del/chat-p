@@ -17,7 +17,6 @@ export default function NavigationRail({
 
   return (
     <nav className="navigation-rail" aria-label="Main navigation">
-      <button aria-label="REISHI home" className="rail-brand" onClick={onOpenChats} type="button">R</button>
       <button aria-label="Chats" className={`rail-action${!profileActive && !requestsActive && !groupsActive ? ' active' : ''}`} onClick={onOpenChats} title="Chats" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.1A7.5 7.5 0 1 1 20 11.5Z" />
