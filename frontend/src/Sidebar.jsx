@@ -53,6 +53,7 @@ export default function Sidebar({
   const visibleConversations = conversations.filter((conversation) => {
     if (filter === 'unread') return conversation.unread_count > 0;
     if (filter === 'groups') return conversation.kind === 'group';
+    if (filter === 'friends') return conversation.kind === 'direct' && conversation.last_message_id > 0;
     return true;
   });
 
@@ -143,6 +144,7 @@ export default function Sidebar({
           ['all', 'All'],
           ['unread', 'Unread'],
           ['groups', 'Groups'],
+          ['friends', 'Friends'],
         ].map(([value, label]) => (
           <button
             aria-selected={filter === value}
