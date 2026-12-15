@@ -114,6 +114,14 @@ def init_db():
                 created_at VARCHAR(50) NOT NULL,
                 UNIQUE KEY unique_direct_pair (user_a, user_b)
             )""",
+            """CREATE TABLE IF NOT EXISTS friend_requests (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                requester VARCHAR(255) NOT NULL,
+                recipient VARCHAR(255) NOT NULL,
+                status VARCHAR(16) NOT NULL DEFAULT 'pending',
+                created_at VARCHAR(50) NOT NULL,
+                UNIQUE KEY unique_friend_request (requester, recipient)
+            )""",
             """CREATE TABLE IF NOT EXISTS group_rooms (
                 room VARCHAR(255) PRIMARY KEY,
                 created_by VARCHAR(255) NOT NULL,
@@ -183,6 +191,14 @@ def init_db():
                 created_at TEXT NOT NULL,
                 UNIQUE(user_a, user_b)
             )""",
+            """CREATE TABLE IF NOT EXISTS friend_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                requester TEXT NOT NULL,
+                recipient TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL,
+                UNIQUE(requester, recipient)
+            )""",
             """CREATE TABLE IF NOT EXISTS group_rooms (
                 room TEXT PRIMARY KEY,
                 created_by TEXT NOT NULL,
@@ -251,6 +267,7 @@ def init_db():
     indexes = (
         ("idx_messages_room_id", "messages", "room, id"),
         ("idx_direct_conversations_user_b", "direct_conversations", "user_b, user_a"),
+        ("idx_friend_requests_recipient_status", "friend_requests", "recipient, status"),
         ("idx_conversation_reads_room_user", "conversation_reads", "room, username"),
         ("idx_message_receipts_recipient_status", "message_receipts", "recipient, status"),
         ("idx_message_reactions_message", "message_reactions", "message_id"),
@@ -360,6 +377,11 @@ def delete_user(username):
             "DELETE FROM direct_conversations WHERE user_a = ? OR user_b = ?",
             (username, username),
         )
+        _execute(
+            cursor,
+            "DELETE FROM friend_requests WHERE requester = ? OR recipient = ?",
+            (username, username),
+        )
         _execute(cursor, "DELETE FROM group_rooms WHERE created_by = ?", (username,))
         _execute(cursor, "DELETE FROM conversation_reads WHERE username = ?", (username,))
         _execute(cursor, "DELETE FROM users WHERE username = ?", (username,))
@@ -406,6 +428,17 @@ def update_user_profile(username, new_username, bio):
                     "UPDATE direct_conversations SET user_a = ?, user_b = ? WHERE user_a = ? AND user_b = ?",
                     (user_a, user_b, pair["user_a"], pair["user_b"]),
                 )
+
+            _execute(
+                cursor,
+                "UPDATE friend_requests SET requester = ? WHERE requester = ?",
+                (new_username, username),
+            )
+            _execute(
+                cursor,
+                "UPDATE friend_requests SET recipient = ? WHERE recipient = ?",
+                (new_username, username),
+            )
 
             for table, column in (
                 ("messages", "sender"),
@@ -480,34 +513,21 @@ def direct_room_id(username_a, username_b):
     return f"dm_{first}_{second}"
 
 
-def create_direct_conversation(username_a, username_b):
+def get_direct_conversation(username_a, username_b):
     if username_a == username_b:
         return None
-    if get_usernames((username_a, username_b)) != {username_a, username_b}:
-        return None
-
     first, second = sorted((username_a, username_b), key=str.casefold)
-    room = direct_room_id(first, second)
     connection = get_db_connection()
     cursor = _cursor(connection)
-    now = datetime.now(timezone.utc).isoformat()
-    _execute(
-        cursor,
-        "INSERT INTO direct_conversations (user_a, user_b, room, created_at) VALUES (?, ?, ?, ?) "
-        "ON CONFLICT(user_a, user_b) DO NOTHING" if not uses_mysql() else
-        "INSERT IGNORE INTO direct_conversations (user_a, user_b, room, created_at) VALUES (?, ?, ?, ?)",
-        (first, second, room, now),
-    )
     _execute(
         cursor,
         "SELECT room FROM direct_conversations WHERE user_a = ? AND user_b = ?",
         (first, second),
     )
-    room = cursor.fetchone()["room"]
-    connection.commit()
+    row = cursor.fetchone()
     cursor.close()
     connection.close()
-    return {"room": room, "username": second if first == username_a else first}
+    return {"room": row["room"], "username": second if first == username_a else first} if row else None
 
 
 def get_direct_participants(room):
@@ -518,6 +538,133 @@ def get_direct_participants(room):
     cursor.close()
     connection.close()
     return {row["user_a"], row["user_b"]} if row else set()
+
+
+def get_friend_requests(username):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    _execute(
+        cursor,
+        "SELECT id, requester, recipient, created_at FROM friend_requests "
+        "WHERE status = 'pending' AND (requester = ? OR recipient = ?) "
+        "ORDER BY created_at DESC, id DESC",
+        (username, username),
+    )
+    requests = [_row_dict(row) for row in cursor.fetchall()]
+    cursor.close()
+    connection.close()
+    return requests
+
+
+def get_received_friend_request_history(username):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    _execute(
+        cursor,
+        "SELECT id, requester, recipient, status, created_at FROM friend_requests "
+        "WHERE recipient = ? ORDER BY created_at DESC, id DESC",
+        (username,),
+    )
+    requests = [_row_dict(row) for row in cursor.fetchall()]
+    cursor.close()
+    connection.close()
+    return requests
+
+
+def create_friend_request(requester, recipient):
+    if requester == recipient or get_usernames((requester, recipient)) != {requester, recipient}:
+        return {"status": "not_found"}
+
+    existing_conversation = get_direct_conversation(requester, recipient)
+    if existing_conversation:
+        return {"status": "friends", **existing_conversation}
+
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    _execute(
+        cursor,
+        "SELECT id FROM friend_requests WHERE requester = ? AND recipient = ? AND status = 'pending'",
+        (recipient, requester),
+    )
+    incoming = cursor.fetchone()
+    if incoming:
+        cursor.close()
+        connection.close()
+        return {"status": "incoming", "request_id": incoming["id"]}
+
+    now = datetime.now(timezone.utc).isoformat()
+    _execute(
+        cursor,
+        "INSERT INTO friend_requests (requester, recipient, status, created_at) VALUES (?, ?, 'pending', ?) "
+        "ON CONFLICT(requester, recipient) DO UPDATE SET status = 'pending', created_at = excluded.created_at"
+        if not uses_mysql() else
+        "INSERT INTO friend_requests (requester, recipient, status, created_at) VALUES (?, ?, 'pending', ?) "
+        "ON DUPLICATE KEY UPDATE status = 'pending', created_at = VALUES(created_at)",
+        (requester, recipient, now),
+    )
+    _execute(
+        cursor,
+        "SELECT id FROM friend_requests WHERE requester = ? AND recipient = ?",
+        (requester, recipient),
+    )
+    request_id = cursor.fetchone()["id"]
+    connection.commit()
+    cursor.close()
+    connection.close()
+    return {"status": "pending", "request_id": request_id}
+
+
+def respond_to_friend_request(request_id, recipient, accept):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    _execute(
+        cursor,
+        "SELECT requester FROM friend_requests WHERE id = ? AND recipient = ? AND status = 'pending'",
+        (request_id, recipient),
+    )
+    request_row = cursor.fetchone()
+    if not request_row:
+        cursor.close()
+        connection.close()
+        return None
+
+    requester = request_row["requester"]
+    _execute(
+        cursor,
+        "UPDATE friend_requests SET status = ? WHERE id = ? AND recipient = ? AND status = 'pending'",
+        ("accepted" if accept else "declined", request_id, recipient),
+    )
+    if cursor.rowcount != 1:
+        connection.rollback()
+        cursor.close()
+        connection.close()
+        return None
+
+    result = {"status": "accepted" if accept else "declined", "username": requester}
+    if accept:
+        _execute(
+            cursor,
+            "UPDATE friend_requests SET status = 'accepted' "
+            "WHERE status = 'pending' AND ((requester = ? AND recipient = ?) "
+            "OR (requester = ? AND recipient = ?))",
+            (requester, recipient, recipient, requester),
+        )
+        first, second = sorted((requester, recipient), key=str.casefold)
+        room = direct_room_id(first, second)
+        now = datetime.now(timezone.utc).isoformat()
+        _execute(
+            cursor,
+            "INSERT INTO direct_conversations (user_a, user_b, room, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_a, user_b) DO NOTHING" if not uses_mysql() else
+            "INSERT IGNORE INTO direct_conversations (user_a, user_b, room, created_at) VALUES (?, ?, ?, ?)",
+            (first, second, room, now),
+        )
+        result["room"] = room
+
+    connection.commit()
+    cursor.close()
+    connection.close()
+    return result
 
 
 def create_group_room(room, created_by):

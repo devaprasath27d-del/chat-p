@@ -38,7 +38,9 @@ export default function CommandPalette({
       type: 'person',
       key: `person-${user.username}`,
       title: user.username,
-      detail: user.online ? 'Online · start a direct message' : 'Start a direct message',
+      detail: conversations.some((conversation) => conversation.kind === 'direct' && conversation.username === user.username)
+        ? 'Open conversation'
+        : user.online ? 'Online · send a friend request' : 'Send a friend request',
       action: () => onStartDirect(user.username),
     }));
   const messageResults = messages.filter((message) => message.text.toLowerCase().includes(normalizedQuery))

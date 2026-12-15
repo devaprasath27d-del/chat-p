@@ -16,18 +16,20 @@ from flask_socketio import SocketIO, emit, join_room, leave_room
 from werkzeug.utils import secure_filename
 
 from db import (
-    create_direct_conversation,
+    create_friend_request,
     create_group_room,
     create_user,
     delete_user,
     delete_message,
-    direct_room_id,
     fetch_messages,
     fetch_message_reference,
     fetch_attachment,
     fetch_message_attachments,
     get_conversations,
+    get_direct_conversation,
     get_direct_participants,
+    get_friend_requests,
+    get_received_friend_request_history,
     get_pinned_message,
     get_user_profile,
     get_usernames,
@@ -38,6 +40,7 @@ from db import (
     mark_user_delivered,
     message_exists_in_room,
     pin_message,
+    respond_to_friend_request,
     save_message,
     toggle_reaction,
     touch_user,
@@ -301,14 +304,53 @@ def conversations():
     return jsonify(results)
 
 
+@app.get("/api/friend-requests")
+@jwt_required()
+def friend_requests():
+    return jsonify(get_friend_requests(get_jwt_identity()))
+
+
+@app.get("/api/friend-requests/history")
+@jwt_required()
+def received_friend_request_history():
+    return jsonify(get_received_friend_request_history(get_jwt_identity()))
+
+
+@app.post("/api/friend-requests/<username>")
+@jwt_required()
+def send_friend_request(username):
+    requester = get_jwt_identity()
+    result = create_friend_request(requester, username)
+    if result["status"] == "not_found":
+        return jsonify({"error": "That user could not be found"}), 404
+    if result["status"] == "pending":
+        socketio.emit("friend_requests_updated", to=f"user:{username}")
+        return jsonify(result), 201
+    return jsonify(result), 200
+
+
+@app.post("/api/friend-requests/<int:request_id>/<action>")
+@jwt_required()
+def respond_friend_request(request_id, action):
+    if action not in {"accept", "decline"}:
+        return jsonify({"error": "Choose accept or decline"}), 400
+    username = get_jwt_identity()
+    result = respond_to_friend_request(request_id, username, action == "accept")
+    if not result:
+        return jsonify({"error": "Friend request is no longer available"}), 404
+    socketio.emit("friend_requests_updated", to=f"user:{username}")
+    socketio.emit("friend_requests_updated", to=f"user:{result['username']}")
+    return jsonify(result)
+
+
 @app.post("/api/direct-messages/<username>")
 @jwt_required()
 def open_direct_message(username):
     current_user = get_jwt_identity()
-    result = create_direct_conversation(current_user, username)
-    if not result:
-        return jsonify({"error": "That user could not be found"}), 404
-    return jsonify({"room": result["room"], "username": result["username"]}), 200
+    conversation = get_direct_conversation(current_user, username)
+    if not conversation:
+        return jsonify({"error": "A friend request must be accepted before messaging"}), 403
+    return jsonify(conversation), 200
 
 
 @app.post("/api/group-rooms")
@@ -473,6 +515,8 @@ def on_send_message(data):
     if not isinstance(room, str) or not isinstance(text, str):
         return {"error": "Room and message are required"}
     room, text = room.strip(), text.strip()
+    if not _room_allowed(username, room):
+        return {"error": "A friend request must be accepted before messaging"}
     try:
         attachments = _decode_attachments(data.get("attachments", []))
     except ValueError as attachment_error:

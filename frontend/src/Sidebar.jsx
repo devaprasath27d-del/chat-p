@@ -33,8 +33,11 @@ function formatConversationTime(value) {
 }
 
 export default function Sidebar({
+  conversation,
+  username,
   currentUser,
   conversations,
+  friendRequests,
   activeRoom,
   users,
   search,
@@ -45,7 +48,10 @@ export default function Sidebar({
   onSearchChange,
   onSelectConversation,
   onStartDirect,
+  onViewProfile,
+  onRespondFriendRequest,
   onCreateGroup,
+
 }) {
   const [groupName, setGroupName] = useState('');
   const [filter, setFilter] = useState('all');
@@ -53,9 +59,12 @@ export default function Sidebar({
   const visibleConversations = conversations.filter((conversation) => {
     if (filter === 'unread') return conversation.unread_count > 0;
     if (filter === 'groups') return conversation.kind === 'group';
-    if (filter === 'friends') return conversation.kind === 'direct' && conversation.last_message_id > 0;
+    if (filter === 'friends') return conversation.kind === 'direct';
     return true;
   });
+  const incomingRequests = friendRequests.filter((request) => request.recipient === currentUser);
+  const outgoingRequests = friendRequests.filter((request) => request.requester === currentUser);
+  const pendingRequests = [...incomingRequests, ...outgoingRequests];
 
   const submitGroup = async (event) => {
     event.preventDefault();
@@ -111,26 +120,45 @@ export default function Sidebar({
         )}
       </div>
 
+
       {search.trim() && (
         <section className="directory-section" aria-label="People">
           <h2>PEOPLE</h2>
           {users.length ? users.map((person) => (
-            <button
+            <div
               className="directory-person"
               key={person.username}
-              onClick={() => onStartDirect(person.username)}
-              type="button"
             >
               <span className="avatar-wrap">
-                <span className="conversation-avatar">{avatarText(person.username)}</span>
-                <span className={`presence-indicator${person.online ? ' online' : ''}`} />
+                <button
+                  aria-label={`View profile for ${person.username}`}
+                  className="search-avatar-button"
+                  onClick={() => onViewProfile(person.username)}
+                  title={`View profile for ${person.username}`}
+                  type="button"
+                >
+                  <span className="conversation-avatar">
+                    {avatarText(person.username)}
+                  </span>
+                  <span className={`presence-indicator${person.online ? ' online' : ''}`} />
+                </button>
               </span>
               <span className="person-copy">
                 <strong>{person.username}</strong>
                 <small>{person.online ? 'Online' : formatLastSeen(person.last_seen)}</small>
               </span>
-              <span className="person-start" aria-hidden="true">↗</span>
-            </button>
+              <span className="person-actions">
+                {conversations.some((conversation) => conversation.kind === 'direct' && conversation.username === person.username) ? (
+                  <button className="directory-action" onClick={() => onStartDirect(person.username)} type="button">Message</button>
+                ) : incomingRequests.some((request) => request.requester === person.username) ? (
+                  <span className="friend-request-pending">Respond below</span>
+                ) : outgoingRequests.some((request) => request.recipient === person.username) ? (
+                  <span className="friend-request-pending">Request sent</span>
+                ) : (
+                  <button className="directory-action" onClick={() => onStartDirect(person.username)} type="button">Add friend</button>
+                )}
+              </span>
+            </div>
           )) : <p className="directory-empty">No matching people</p>}
         </section>
       )}

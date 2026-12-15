@@ -274,6 +274,52 @@ function ContactProfilePage({ username, profile, isLoading, online, onBack }) {
   );
 }
 
+function FriendRequestsPage({ currentUser, requests, isLoading, onBack, onRespond }) {
+  const statusLabels = {
+    pending: 'Awaiting your response',
+    accepted: 'Accepted',
+    declined: 'Declined',
+  };
+
+  return (
+    <main className="chat-window profile-page friend-requests-page">
+      <header className="profile-header">
+        <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
+        <div>
+          <p>YOUR CONNECTIONS</p>
+          <h1>Friend requests</h1>
+        </div>
+      </header>
+      <div className="profile-content">
+        <section aria-label="Incoming friend requests" className="friend-request-history">
+          {isLoading ? <p className="friend-request-history-empty">Loading requests…</p> : requests.length ? (
+            requests.map((request) => (
+              <article className="friend-request-history-item" key={request.id}>
+                <span className="profile-avatar" aria-hidden="true">
+                  {(request.requester || '?').slice(0, 1).toUpperCase()}
+                </span>
+                <div className="friend-request-history-copy">
+                  <strong>{request.requester}</strong>
+                  <small>{request.created_at ? new Date(request.created_at).toLocaleString() : 'Date unavailable'}</small>
+                </div>
+                <span className={`friend-request-status ${request.status}`}>
+                  {statusLabels[request.status] || request.status}
+                </span>
+                {request.status === 'pending' && request.recipient === currentUser && (
+                  <div className="friend-request-actions">
+                    <button aria-label={`Accept friend request from ${request.requester}`} onClick={() => onRespond(request.id, 'accept')} type="button">Accept</button>
+                    <button aria-label={`Decline friend request from ${request.requester}`} onClick={() => onRespond(request.id, 'decline')} type="button">Decline</button>
+                  </div>
+                )}
+              </article>
+            ))
+          ) : <p className="friend-request-history-empty">No friend requests received yet.</p>}
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('reishi-theme') || 'light');
   const [isRegisterPage, setIsRegisterPage] = useState(false);
@@ -288,10 +334,14 @@ function App() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileDeleting, setProfileDeleting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [requestsOpen, setRequestsOpen] = useState(false);
+  const [receivedRequestHistory, setReceivedRequestHistory] = useState([]);
+  const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
   const [contactProfileUsername, setContactProfileUsername] = useState('');
   const [contactProfile, setContactProfile] = useState(null);
   const [contactProfileLoading, setContactProfileLoading] = useState(false);
   const [conversations, setConversations] = useState([]);
+  const [friendRequests, setFriendRequests] = useState([]);
   const [activeRoom, setActiveRoom] = useState('');
   const [messages, setMessages] = useState([]);
   const [directoryUsers, setDirectoryUsers] = useState([]);
@@ -434,6 +484,20 @@ function App() {
     return items;
   }, [token]);
 
+  const refreshFriendRequests = useCallback(async () => {
+    if (!token) return [];
+    const items = await apiRequest('/api/friend-requests', token);
+    setFriendRequests(items);
+    return items;
+  }, [token]);
+
+  const refreshFriendRequestHistory = useCallback(async () => {
+    if (!token) return [];
+    const items = await apiRequest('/api/friend-requests/history', token);
+    setReceivedRequestHistory(items);
+    return items;
+  }, [token]);
+
   const logout = useCallback(() => {
     stopTyping(activeRoom);
     localStorage.removeItem('token');
@@ -442,9 +506,13 @@ function App() {
     setCurrentUser('');
     setProfile(null);
     setProfileOpen(false);
+    setRequestsOpen(false);
+    setReceivedRequestHistory([]);
+    setRequestHistoryLoading(false);
     setContactProfileUsername('');
     setContactProfile(null);
     setConversations([]);
+    setFriendRequests([]);
     setMessages([]);
     setDirectoryUsers([]);
     setActiveRoom('');
@@ -529,6 +597,21 @@ function App() {
         setActiveRoom((current) => items.some((item) => item.room === current)
           ? current
           : items[0]?.room || '');
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+      });
+    return () => { active = false; };
+  }, [logout, token]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    apiRequest('/api/friend-requests', token)
+      .then((items) => {
+        if (active) setFriendRequests(items);
       })
       .catch((loadError) => {
         if (!active) return;
@@ -665,6 +748,11 @@ function App() {
     socket.on('conversation_activity', () => {
       refreshConversations().catch((loadError) => setError(loadError.message));
     });
+    socket.on('friend_requests_updated', () => {
+      refreshFriendRequests().catch((loadError) => setError(loadError.message));
+      refreshFriendRequestHistory().catch((loadError) => setError(loadError.message));
+      refreshConversations().catch((loadError) => setError(loadError.message));
+    });
 
     const typingTimers = typingTimersRef.current;
     return () => {
@@ -675,7 +763,7 @@ function App() {
       socketRef.current = null;
       joinedRoomRef.current = '';
     };
-  }, [currentUser, hydrateMessage, refreshConversations, token]);
+  }, [currentUser, hydrateMessage, refreshConversations, refreshFriendRequestHistory, refreshFriendRequests, token]);
 
   useEffect(() => {
     roomRef.current = activeRoom;
@@ -734,6 +822,7 @@ function App() {
 
   const handleSelectConversation = (conversation) => {
     setProfileOpen(false);
+    setRequestsOpen(false);
     setContactProfileUsername('');
     if (conversation.room !== activeRoom) {
       stopTyping(activeRoom);
@@ -747,8 +836,7 @@ function App() {
     setMobileView('chat');
   };
 
-  const handleStartDirect = async (username) => {
-    setProfileOpen(false);
+  const handleOpenDirectConversation = async (username) => {
     try {
       const direct = await apiRequest(`/api/direct-messages/${encodeURIComponent(username)}`, token, { method: 'POST' });
       await refreshConversations();
@@ -766,8 +854,45 @@ function App() {
     }
   };
 
+  const handleStartDirect = async (username) => {
+    const conversation = conversations.find((item) => item.kind === 'direct' && item.username === username);
+    if (conversation) {
+      handleSelectConversation(conversation);
+      setDirectorySearch('');
+      return;
+    }
+
+    setProfileOpen(false);
+    setRequestsOpen(false);
+    try {
+      const request = await apiRequest(`/api/friend-requests/${encodeURIComponent(username)}`, token, { method: 'POST' });
+      if (request.status === 'friends') {
+        await handleOpenDirectConversation(username);
+        return;
+      }
+      await refreshFriendRequests();
+      setDirectorySearch('');
+      setError(request.status === 'incoming'
+        ? 'This person has already sent you a friend request. Accept it in Friend requests.'
+        : '');
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
+  const handleRespondFriendRequest = async (requestId, action) => {
+    try {
+      await apiRequest(`/api/friend-requests/${requestId}/${action}`, token, { method: 'POST' });
+      await Promise.all([refreshFriendRequests(), refreshFriendRequestHistory(), refreshConversations()]);
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const handleCreateGroup = async (room) => {
     setProfileOpen(false);
+    setRequestsOpen(false);
     try {
       const group = await apiRequest('/api/group-rooms', token, {
         method: 'POST',
@@ -896,6 +1021,7 @@ function App() {
 
   const handleOpenProfile = () => {
     setContactProfileUsername('');
+    setRequestsOpen(false);
     setProfileOpen(true);
     setInfoOpen(false);
     setMobileView('chat');
@@ -952,13 +1078,30 @@ function App() {
 
   const handleOpenChats = () => {
     setProfileOpen(false);
+    setRequestsOpen(false);
     setContactProfileUsername('');
     setMobileView('sidebar');
+  };
+
+  const handleOpenFriendRequests = () => {
+    setProfileOpen(false);
+    setContactProfileUsername('');
+    setRequestsOpen(true);
+    setInfoOpen(false);
+    setMobileView('chat');
+    setRequestHistoryLoading(true);
+    refreshFriendRequestHistory()
+      .catch((loadError) => {
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+      })
+      .finally(() => setRequestHistoryLoading(false));
   };
 
   const handleViewContactProfile = (username) => {
     if (!username) return;
     setProfileOpen(false);
+    setRequestsOpen(false);
     setContactProfile(null);
     setContactProfileLoading(true);
     setContactProfileUsername(username);
@@ -991,25 +1134,30 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen && !profileOpen && !contactProfileUsername ? ' with-info' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !contactProfileUsername ? ' with-info' : ''}`}>
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
           onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
+          onOpenFriendRequests={handleOpenFriendRequests}
           onOpenProfile={handleOpenProfile}
           profileActive={profileOpen}
+          requestsActive={requestsOpen}
         />
         <Sidebar
           activeRoom={activeRoom}
           conversations={conversations}
           currentUser={currentUser}
+          friendRequests={friendRequests}
           mobileHidden={mobileView === 'chat'}
           onLogout={logout}
           onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}
           onCreateGroup={handleCreateGroup}
+          onRespondFriendRequest={handleRespondFriendRequest}
           onSearchChange={handleDirectorySearch}
           onSelectConversation={handleSelectConversation}
           onStartDirect={handleStartDirect}
+          onViewProfile={handleViewContactProfile}
           search={directorySearch}
           theme={theme}
           users={directoryUsers}
@@ -1021,6 +1169,14 @@ function App() {
             online={Boolean(contactProfile?.online ?? activeConversation?.online)}
             profile={contactProfile}
             username={contactProfileUsername}
+          />
+        ) : requestsOpen ? (
+          <FriendRequestsPage
+            currentUser={currentUser}
+            isLoading={requestHistoryLoading}
+            onBack={handleOpenChats}
+            onRespond={handleRespondFriendRequest}
+            requests={receivedRequestHistory}
           />
         ) : profileOpen ? (
           <ProfilePage
@@ -1061,7 +1217,7 @@ function App() {
             typingUsers={typingUsers}
           />
         )}
-        {infoOpen && !profileOpen && !contactProfileUsername && (
+        {infoOpen && !profileOpen && !requestsOpen && !contactProfileUsername && (
           <ConversationDrawer
             conversation={activeConversation}
             messages={messages}
