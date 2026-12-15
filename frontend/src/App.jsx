@@ -337,6 +337,65 @@ function FriendRequestsPage({ currentUser, requests, conversations, isLoading, o
   );
 }
 
+function GroupsPage({ conversations, onBack, onCreateGroup, onOpenGroup }) {
+  const [groupName, setGroupName] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const groups = conversations.filter((conversation) => conversation.kind === 'group');
+
+  const submitGroup = async (event) => {
+    event.preventDefault();
+    const name = groupName.trim();
+    if (!name || isCreating) return;
+    setIsCreating(true);
+    try {
+      if (await onCreateGroup(name)) setGroupName('');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <main className="chat-window profile-page groups-page">
+      <header className="profile-header">
+        <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
+        <div>
+          <p>YOUR COMMUNITIES</p>
+          <h1>Groups</h1>
+        </div>
+      </header>
+      <div className="profile-content groups-content">
+        <form className="groups-create-form" onSubmit={submitGroup}>
+          <label htmlFor="new-group-name">Create a group</label>
+          <p>Start a shared room for a conversation.</p>
+          <div>
+            <input
+              autoComplete="off"
+              id="new-group-name"
+              maxLength={50}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="e.g. weekend-plans"
+              value={groupName}
+            />
+            <button disabled={!groupName.trim() || isCreating} type="submit">
+              {isCreating ? 'Creating…' : 'Create group'}
+            </button>
+          </div>
+        </form>
+        <section aria-label="Created groups" className="friend-request-history groups-list">
+          <h2 className="friend-requests-list-heading">Your groups <span>{groups.length}</span></h2>
+          {groups.length ? groups.map((group) => (
+            <button className="groups-list-item" key={group.room} onClick={() => onOpenGroup(group)} type="button">
+              <span className="conversation-avatar group-avatar" aria-hidden="true">◎</span>
+              <span>{group.name || group.room}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          )) : <p className="friend-request-history-empty">No groups yet. Create one to get started.</p>}
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function CallOverlay({ call, onAccept, onEnd }) {
   const localVideo = useRef(null);
   const remoteVideo = useRef(null);
@@ -352,7 +411,7 @@ function CallOverlay({ call, onAccept, onEnd }) {
       <div className="call-card">
         <strong>{call.status === 'ringing' ? `${call.peer} is calling` : `${call.mode === 'video' ? 'Video' : 'Voice'} call · ${call.peer}`}</strong>
         {call.status === 'ringing' && <p>Incoming {call.mode} call</p>}
-        <audio autoPlay muted={call.mode === 'video'} ref={remoteAudio} />
+        <audio autoPlay ref={remoteAudio} />
         {call.mode === 'video' && <div className="call-videos"><video autoPlay playsInline ref={remoteVideo} /><video autoPlay muted playsInline ref={localVideo} /></div>}
         {call.status === 'ringing' && <button onClick={onAccept} type="button">Answer</button>}
         <button className="call-end" onClick={onEnd} type="button">{call.status === 'ringing' ? 'Decline' : 'End call'}</button>
@@ -376,6 +435,7 @@ function App() {
   const [profileDeleting, setProfileDeleting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState(false);
   const [receivedRequestHistory, setReceivedRequestHistory] = useState([]);
   const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
   const [contactProfileUsername, setContactProfileUsername] = useState('');
@@ -791,7 +851,6 @@ function App() {
       setOnlineUsers([]);
       setTypingUsers([]);
       joinedRoomRef.current = '';
-      stopCall(false);
     });
     socket.on('connect_error', (socketError) => {
       setConnectionState('disconnected');
@@ -972,6 +1031,7 @@ function App() {
   const handleSelectConversation = (conversation) => {
     setProfileOpen(false);
     setRequestsOpen(false);
+    setGroupsOpen(false);
     setContactProfileUsername('');
     if (conversation.room !== activeRoom) {
       stopTyping(activeRoom);
@@ -986,6 +1046,7 @@ function App() {
   };
 
   const handleOpenDirectConversation = async (username) => {
+    setGroupsOpen(false);
     try {
       const direct = await apiRequest(`/api/direct-messages/${encodeURIComponent(username)}`, token, { method: 'POST' });
       await refreshConversations();
@@ -1013,6 +1074,7 @@ function App() {
 
     setProfileOpen(false);
     setRequestsOpen(false);
+    setGroupsOpen(false);
     try {
       const request = await apiRequest(`/api/friend-requests/${encodeURIComponent(username)}`, token, { method: 'POST' });
       if (request.status === 'friends') {
@@ -1048,6 +1110,7 @@ function App() {
         body: JSON.stringify({ room }),
       });
       await refreshConversations();
+      setGroupsOpen(false);
       stopTyping(activeRoom);
       setMessages([]);
       setReplyTarget(null);
@@ -1171,6 +1234,7 @@ function App() {
   const handleOpenProfile = () => {
     setContactProfileUsername('');
     setRequestsOpen(false);
+    setGroupsOpen(false);
     setProfileOpen(true);
     setInfoOpen(false);
     setMobileView('chat');
@@ -1228,12 +1292,23 @@ function App() {
   const handleOpenChats = () => {
     setProfileOpen(false);
     setRequestsOpen(false);
+    setGroupsOpen(false);
     setContactProfileUsername('');
     setMobileView('sidebar');
   };
 
+  const handleOpenGroups = () => {
+    setProfileOpen(false);
+    setRequestsOpen(false);
+    setContactProfileUsername('');
+    setGroupsOpen(true);
+    setInfoOpen(false);
+    setMobileView('chat');
+  };
+
   const handleOpenFriendRequests = () => {
     setProfileOpen(false);
+    setGroupsOpen(false);
     setContactProfileUsername('');
     setRequestsOpen(true);
     setInfoOpen(false);
@@ -1251,6 +1326,7 @@ function App() {
     if (!username) return;
     setProfileOpen(false);
     setRequestsOpen(false);
+    setGroupsOpen(false);
     setContactProfile(null);
     setContactProfileLoading(true);
     setContactProfileUsername(username);
@@ -1283,15 +1359,17 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !contactProfileUsername ? ' with-info' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername ? ' with-info' : ''}`}>
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
           onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
           onOpenFriendRequests={handleOpenFriendRequests}
+          onOpenGroups={handleOpenGroups}
           onOpenProfile={handleOpenProfile}
           profileActive={profileOpen}
           requestsActive={requestsOpen}
+          groupsActive={groupsOpen}
         />
         <Sidebar
           activeRoom={activeRoom}
@@ -1301,8 +1379,6 @@ function App() {
           mobileHidden={mobileView === 'chat'}
           onLogout={logout}
           onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}
-          onCreateGroup={handleCreateGroup}
-          onRespondFriendRequest={handleRespondFriendRequest}
           onSearchChange={handleDirectorySearch}
           onSelectConversation={handleSelectConversation}
           onStartDirect={handleStartDirect}
@@ -1328,6 +1404,16 @@ function App() {
             onMessage={handleStartDirect}
             onRespond={handleRespondFriendRequest}
             requests={receivedRequestHistory}
+          />
+        ) : groupsOpen ? (
+          <GroupsPage
+            conversations={conversations}
+            onBack={handleOpenChats}
+            onCreateGroup={handleCreateGroup}
+            onOpenGroup={(group) => {
+              setGroupsOpen(false);
+              handleSelectConversation(group);
+            }}
           />
         ) : profileOpen ? (
           <ProfilePage
@@ -1369,7 +1455,7 @@ function App() {
             typingUsers={typingUsers}
           />
         )}
-        {infoOpen && !profileOpen && !requestsOpen && !contactProfileUsername && (
+        {infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername && (
           <ConversationDrawer
             conversation={activeConversation}
             messages={messages}
@@ -1379,7 +1465,7 @@ function App() {
         )}
       </div>
       <CallOverlay call={call} onAccept={acceptCall} onEnd={() => stopCall()} />
-ca      {error && (
+      {error && (
         <div className="app-toast" role="alert">
           <span>{error}</span>
           <button aria-label="Dismiss message" onClick={() => setError('')} type="button">×</button>

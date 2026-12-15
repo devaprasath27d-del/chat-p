@@ -33,8 +33,6 @@ function formatConversationTime(value) {
 }
 
 export default function Sidebar({
-  conversation,
-  username,
   currentUser,
   conversations,
   friendRequests,
@@ -49,11 +47,7 @@ export default function Sidebar({
   onSelectConversation,
   onStartDirect,
   onViewProfile,
-  onRespondFriendRequest,
-  onCreateGroup,
-
 }) {
-  const [groupName, setGroupName] = useState('');
   const [filter, setFilter] = useState('all');
 
   const visibleConversations = conversations.filter((conversation) => {
@@ -64,15 +58,6 @@ export default function Sidebar({
   });
   const incomingRequests = friendRequests.filter((request) => request.recipient === currentUser);
   const outgoingRequests = friendRequests.filter((request) => request.requester === currentUser);
-  const pendingRequests = [...incomingRequests, ...outgoingRequests];
-
-  const submitGroup = async (event) => {
-    event.preventDefault();
-    const name = groupName.trim();
-    if (!name) return;
-    const created = await onCreateGroup(name);
-    if (created) setGroupName('');
-  };
 
   return (
     <aside className={`sidebar-pane${mobileHidden ? ' mobile-hidden' : ''}`}>
@@ -233,25 +218,7 @@ export default function Sidebar({
         {!visibleConversations.length && <p className="filtered-empty">Nothing in this view yet.</p>}
       </nav>
 
-      <form className="new-group-form" onSubmit={submitGroup}>
-        <label htmlFor="group-room">NEW GROUP</label>
-        <div>
-          <input
-            id="group-room"
-            maxLength={50}
-            onChange={(event) => setGroupName(event.target.value)}
-            placeholder="e.g. weekend-plans"
-            value={groupName}
-          />
-          <button aria-label="Create group room" disabled={!groupName.trim()} type="submit">+</button>
-        </div>
-      </form>
-
-      <footer className="sidebar-footer">
-        <span className="footer-status" />
-        <span>A little closer, every day</span>
-        <button aria-label="Sign out" onClick={onLogout} type="button">Log out</button>
-      </footer>
+      
     </aside>
   );
 }
