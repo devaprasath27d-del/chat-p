@@ -337,6 +337,30 @@ function FriendRequestsPage({ currentUser, requests, conversations, isLoading, o
   );
 }
 
+function CallOverlay({ call, onAccept, onEnd }) {
+  const localVideo = useRef(null);
+  const remoteVideo = useRef(null);
+  const remoteAudio = useRef(null);
+  useEffect(() => {
+    if (localVideo.current && call?.localStream) localVideo.current.srcObject = call.localStream;
+    if (remoteVideo.current && call?.remoteStream) remoteVideo.current.srcObject = call.remoteStream;
+    if (remoteAudio.current && call?.remoteStream) remoteAudio.current.srcObject = call.remoteStream;
+  }, [call]);
+  if (!call) return null;
+  return (
+    <div className="call-overlay" role="dialog" aria-label={`${call.mode === 'video' ? 'Video' : 'Voice'} call with ${call.peer}`}>
+      <div className="call-card">
+        <strong>{call.status === 'ringing' ? `${call.peer} is calling` : `${call.mode === 'video' ? 'Video' : 'Voice'} call · ${call.peer}`}</strong>
+        {call.status === 'ringing' && <p>Incoming {call.mode} call</p>}
+        <audio autoPlay muted={call.mode === 'video'} ref={remoteAudio} />
+        {call.mode === 'video' && <div className="call-videos"><video autoPlay playsInline ref={remoteVideo} /><video autoPlay muted playsInline ref={localVideo} /></div>}
+        {call.status === 'ringing' && <button onClick={onAccept} type="button">Answer</button>}
+        <button className="call-end" onClick={onEnd} type="button">{call.status === 'ringing' ? 'Decline' : 'End call'}</button>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('reishi-theme') || 'light');
   const [isRegisterPage, setIsRegisterPage] = useState(false);
@@ -373,9 +397,13 @@ function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [pinnedMessages, setPinnedMessages] = useState({});
   const [copyNotice, setCopyNotice] = useState('');
+  const [call, setCall] = useState(null);
   const copyNoticeTimeoutRef = useRef(null);
 
   const socketRef = useRef(null);
+  const callRef = useRef(null);
+  const peerConnectionRef = useRef(null);
+  const pendingCallCandidatesRef = useRef([]);
   const roomRef = useRef('');
   const joinedRoomRef = useRef('');
   const typingTimersRef = useRef(new Map());
@@ -386,6 +414,85 @@ function App() {
   const attachmentObjectUrlsRef = useRef(new Set());
 
   const activeConversation = conversations.find((item) => item.room === activeRoom) || null;
+
+  const stopCall = useCallback((notify = true) => {
+    const current = callRef.current;
+    if (notify && current) {
+      socketRef.current?.emit('call_signal', {
+        room: current.room,
+        target: current.peer,
+        signal: { type: 'end' },
+      });
+    }
+    peerConnectionRef.current?.close();
+    peerConnectionRef.current = null;
+    pendingCallCandidatesRef.current = [];
+    current?.localStream?.getTracks().forEach((track) => track.stop());
+    callRef.current = null;
+    setCall(null);
+  }, []);
+
+  const startCall = useCallback(async (mode) => {
+    if (!activeConversation || activeConversation.kind !== 'direct' || !socketRef.current?.connected) return;
+    if (callRef.current) stopCall();
+    try {
+      const localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' });
+      const peer = activeConversation.username || activeConversation.name;
+      const nextCall = { room: activeConversation.room, peer, mode, status: 'calling', localStream, remoteStream: null };
+      callRef.current = nextCall;
+      setCall(nextCall);
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      peerConnectionRef.current = pc;
+      localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+      pc.ontrack = (event) => setCall((value) => value ? { ...value, remoteStream: event.streams[0] } : value);
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected' } : value);
+        if (pc.connectionState === 'failed') { setError('The call could not connect.'); stopCall(); }
+      };
+      pc.onicecandidate = (event) => {
+        if (event.candidate) socketRef.current?.emit('call_signal', { room: nextCall.room, target: peer, signal: { type: 'candidate', candidate: event.candidate.toJSON() } });
+      };
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socketRef.current.emit('call_signal', { room: nextCall.room, target: peer, signal: { type: 'offer', mode, description: offer } }, (result) => {
+        if (result?.error) { setError(result.error); stopCall(false); }
+      });
+    } catch (callError) {
+      stopCall(false);
+      setError(callError.name === 'NotAllowedError' ? 'Allow microphone access to place a call.' : 'Could not start the call. Check your microphone and camera permissions.');
+    }
+  }, [activeConversation, stopCall]);
+
+  const acceptCall = useCallback(async () => {
+    const current = callRef.current;
+    if (!current?.offer) return;
+    try {
+      const localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: current.mode === 'video' });
+      current.localStream = localStream;
+      current.status = 'connecting';
+      setCall({ ...current });
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      peerConnectionRef.current = pc;
+      localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+      pc.ontrack = (event) => setCall((value) => value ? { ...value, remoteStream: event.streams[0] } : value);
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected' } : value);
+        if (pc.connectionState === 'failed') { setError('The call could not connect.'); stopCall(); }
+      };
+      pc.onicecandidate = (event) => {
+        if (event.candidate) socketRef.current?.emit('call_signal', { room: current.room, target: current.peer, signal: { type: 'candidate', candidate: event.candidate.toJSON() } });
+      };
+      await pc.setRemoteDescription(current.offer);
+      for (const candidate of pendingCallCandidatesRef.current) await pc.addIceCandidate(candidate).catch(() => {});
+      pendingCallCandidatesRef.current = [];
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socketRef.current?.emit('call_signal', { room: current.room, target: current.peer, signal: { type: 'answer', description: answer } });
+    } catch {
+      setError('Could not answer the call. Check your microphone and camera permissions.');
+      stopCall();
+    }
+  }, [stopCall]);
 
   const hydrateMessage = useCallback(async (message) => {
     if (!message.attachments?.length) return message;
@@ -684,10 +791,34 @@ function App() {
       setOnlineUsers([]);
       setTypingUsers([]);
       joinedRoomRef.current = '';
+      stopCall(false);
     });
     socket.on('connect_error', (socketError) => {
       setConnectionState('disconnected');
       setError(`Chat connection failed: ${socketError.message}`);
+    });
+    socket.on('call_signal', async ({ room, from, signal } = {}) => {
+      if (!room || !from || !signal) return;
+      if (signal.type === 'offer') {
+        if (callRef.current) {
+          socket.emit('call_signal', { room, target: from, signal: { type: 'end' } });
+          return;
+        }
+        pendingCallCandidatesRef.current = [];
+        const incoming = { room, peer: from, mode: signal.mode === 'video' ? 'video' : 'audio', status: 'ringing', offer: signal.description, localStream: null, remoteStream: null };
+        callRef.current = incoming;
+        setCall(incoming);
+      } else if (callRef.current?.room === room && callRef.current.peer === from) {
+        if (signal.type === 'answer' && peerConnectionRef.current) {
+          await peerConnectionRef.current.setRemoteDescription(signal.description).catch(() => {});
+          for (const candidate of pendingCallCandidatesRef.current) await peerConnectionRef.current.addIceCandidate(candidate).catch(() => {});
+          pendingCallCandidatesRef.current = [];
+          setCall((value) => value ? { ...value, status: 'connected' } : value);
+        } else if (signal.type === 'candidate') {
+          if (peerConnectionRef.current?.remoteDescription) await peerConnectionRef.current.addIceCandidate(signal.candidate).catch(() => {});
+          else pendingCallCandidatesRef.current.push(signal.candidate);
+        } else if (signal.type === 'end') stopCall(false);
+      }
     });
     socket.on('user_presence', ({ username, online, last_seen: lastSeen } = {}) => {
       if (!username) return;
@@ -776,11 +907,12 @@ function App() {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       for (const timeout of typingTimers.values()) clearTimeout(timeout);
       typingTimers.clear();
+      stopCall(false);
       socket.disconnect();
       socketRef.current = null;
       joinedRoomRef.current = '';
     };
-  }, [currentUser, hydrateMessage, refreshConversations, refreshFriendRequestHistory, refreshFriendRequests, token]);
+  }, [currentUser, hydrateMessage, refreshConversations, refreshFriendRequestHistory, refreshFriendRequests, stopCall, token]);
 
   useEffect(() => {
     roomRef.current = activeRoom;
@@ -1230,6 +1362,7 @@ function App() {
             onSendMessage={handleSendMessage}
             onTyping={handleTyping}
             onViewProfile={handleViewContactProfile}
+            onStartCall={startCall}
             onlineUsers={onlineUsers}
             replyTarget={replyTarget}
             pinnedMessage={pinnedMessages[activeRoom] || null}
@@ -1245,7 +1378,8 @@ function App() {
           />
         )}
       </div>
-      {error && (
+      <CallOverlay call={call} onAccept={acceptCall} onEnd={() => stopCall()} />
+ca      {error && (
         <div className="app-toast" role="alert">
           <span>{error}</span>
           <button aria-label="Dismiss message" onClick={() => setError('')} type="button">×</button>

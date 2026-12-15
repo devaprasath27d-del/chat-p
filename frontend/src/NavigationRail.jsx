@@ -17,9 +17,10 @@ export default function NavigationRail({
     <nav className="navigation-rail" aria-label="Main navigation">
       <button aria-label="REISHI home" className="rail-brand" onClick={onOpenChats} type="button">R</button>
       <button aria-label="Chats" className={`rail-action${!profileActive && !requestsActive ? ' active' : ''}`} onClick={onOpenChats} title="Chats" type="button">
-        <span class="material-symbols-outlined" >
-       m  
-      </span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.1A7.5 7.5 0 1 1 20 11.5Z" />
+          <path d="M8.5 11.5h7M8.5 14.5h4" />
+        </svg>
       </button>
       <button aria-label="Open command palette" className="rail-action" onClick={onOpenCommands} title="Search and jump (Ctrl/⌘ K)" type="button">
         <span aria-hidden="true">⌕</span>
@@ -33,7 +34,11 @@ export default function NavigationRail({
         title="Friend requests"
         type="button"
       >
-        <span aria-hidden="true">F</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19Z" />
+          <path d="M16 5.3a3 3 0 0 1 0 5.8M16.5 13.2a4.5 4.5 0 0 1 4 4.5V19h-3" />
+        </svg>
       </button>
 
       <button

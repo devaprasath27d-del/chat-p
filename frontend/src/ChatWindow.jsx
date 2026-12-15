@@ -45,6 +45,7 @@ export default function ChatWindow({
   onBack,
   onToggleInfo,
   onViewProfile,
+  onStartCall,
 }) {
   const [draft, setDraft] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -331,6 +332,12 @@ export default function ChatWindow({
         <div className={`connection-state ${connectionState}`}>
           <span />{connectionState === 'connected' ? 'Connected' : connectionState === 'connecting' ? 'Connecting' : 'Offline'}
         </div>
+        {conversation.kind === 'direct' && (
+          <div className="call-actions" aria-label={`Call ${conversation.name}`}>
+            <button aria-label={`Start voice call with ${conversation.name}`} onClick={() => onStartCall('audio')} title="Voice call" type="button">☎</button>
+            <button aria-label={`Start video call with ${conversation.name}`} onClick={() => onStartCall('video')} title="Video call" type="button">▣</button>
+          </div>
+        )}
         <button aria-label="Conversation details" className="details-button" onClick={onToggleInfo} title="Conversation details" type="button">ⓘ</button>
       </header>
 

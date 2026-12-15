@@ -505,6 +505,27 @@ def on_stop_typing(data):
     emit("user_stopped_typing", {"room": room, "username": username}, to=room, include_self=False)
 
 
+@socketio.on("call_signal")
+def on_call_signal(data):
+    username = _socket_username()
+    if not username or not isinstance(data, dict):
+        return {"error": "Not authorized"}
+    room, target, signal = data.get("room"), data.get("target"), data.get("signal")
+    if (
+        not isinstance(room, str)
+        or not room.startswith("dm_")
+        or not _room_allowed(username, room)
+        or not isinstance(target, str)
+        or target not in get_direct_participants(room)
+        or target == username
+        or not isinstance(signal, dict)
+        or signal.get("type") not in {"offer", "answer", "candidate", "end"}
+    ):
+        return {"error": "Invalid call signal"}
+    socketio.emit("call_signal", {"room": room, "from": username, "signal": signal}, to=f"user:{target}")
+    return {"ok": True}
+
+
 @socketio.on("send_message")
 def on_send_message(data):
     username = _socket_username()
@@ -657,6 +678,9 @@ def on_delete_message(data):
         _broadcast_conversation_activity(room, username, 0, "Message removed")
         return {"ok": True}
     return {"error": "Message not found"}
+
+
+
 
 
 @socketio.on("disconnect")
