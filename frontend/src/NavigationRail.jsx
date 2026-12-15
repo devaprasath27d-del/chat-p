@@ -3,12 +3,14 @@ export default function NavigationRail({
   currentUser,
   onOpenChats,
   onOpenCommands,
+  onToggleSidebar,
   onOpenFriendRequests,
   onOpenGroups,
   onOpenProfile,
   profileActive,
   requestsActive,
   groupsActive,
+  sidebarHidden,
 }) {
   const handleToggleNavigation = () => {
     if (profileActive) onOpenChats();
@@ -16,15 +18,30 @@ export default function NavigationRail({
   };
 
   return (
-    <nav className="navigation-rail" aria-label="Main navigation">
+    <nav className={`navigation-rail${sidebarHidden ? ' expanded' : ''}`} aria-label="Main navigation">
+      <button
+        aria-expanded={!sidebarHidden}
+        aria-label={sidebarHidden ? 'Show conversations sidebar' : 'Hide conversations sidebar'}
+        className={`rail-action${sidebarHidden ? ' active' : ''}`}
+        onClick={onToggleSidebar}
+        title={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
+        type="button"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span className="rail-label">{sidebarHidden ? '' : 'Hide sidebar'}</span>
+      </button>
       <button aria-label="Chats" className={`rail-action${!profileActive && !requestsActive && !groupsActive ? ' active' : ''}`} onClick={onOpenChats} title="Chats" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.1A7.5 7.5 0 1 1 20 11.5Z" />
           <path d="M8.5 11.5h7M8.5 14.5h4" />
         </svg>
+        <span className="rail-label">Chats</span>
       </button>
       <button aria-label="Open command palette" className="rail-action" onClick={onOpenCommands} title="Search and jump (Ctrl/⌘ K)" type="button">
         <span aria-hidden="true">⌕</span>
+        <span className="rail-label">Search</span>
       </button>
       <button
         aria-label="Create or browse groups"
@@ -35,6 +52,7 @@ export default function NavigationRail({
         type="button"
       >
         ＋
+        <span className="rail-label">Groups</span>
       </button>
       <span className="rail-spacer" />
       <button
@@ -50,6 +68,7 @@ export default function NavigationRail({
           <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19Z" />
           <path d="M16 5.3a3 3 0 0 1 0 5.8M16.5 13.2a4.5 4.5 0 0 1 4 4.5V19h-3" />
         </svg>
+        <span className="rail-label">Friend requests</span>
       </button>
 
       <button
@@ -61,6 +80,7 @@ export default function NavigationRail({
         type="button"
       >
         {(currentUser || '?').slice(0, 1).toUpperCase()}
+        <span className="rail-label">Profile</span>
       </button>
     </nav>
   );

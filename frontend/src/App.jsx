@@ -436,6 +436,7 @@ function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [receivedRequestHistory, setReceivedRequestHistory] = useState([]);
   const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
   const [contactProfileUsername, setContactProfileUsername] = useState('');
@@ -1359,18 +1360,23 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername ? ' with-info' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername ? ' with-info' : ''}${sidebarHidden ? ' sidebar-collapsed' : ''}`}>
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
           onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
+          onToggleSidebar={() => setSidebarHidden((hidden) => !hidden)}
           onOpenFriendRequests={handleOpenFriendRequests}
           onOpenGroups={handleOpenGroups}
           onOpenProfile={handleOpenProfile}
           profileActive={profileOpen}
           requestsActive={requestsOpen}
           groupsActive={groupsOpen}
+          sidebarHidden={sidebarHidden}
         />
+
+
+
         <Sidebar
           activeRoom={activeRoom}
           conversations={conversations}
