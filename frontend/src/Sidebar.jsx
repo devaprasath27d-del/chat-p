@@ -64,10 +64,10 @@ export default function Sidebar({
       <header className="sidebar-topbar">
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true">R</span>
-          <span>reishi</span>
+          <span>Reishi</span>
         </div>
         <div className="sidebar-top-actions">
-          <span className="sidebar-account">{currentUser}</span>
+          
           <button
             aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
             className="theme-toggle"
@@ -85,7 +85,7 @@ export default function Sidebar({
           <span className="section-overline">MESSAGES</span>
           <h1>Chats</h1>
         </div>
-        <span className="conversation-total">{conversations.length}</span>
+        
       </div>
 
       <div className="search-control">
