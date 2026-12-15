@@ -274,7 +274,8 @@ function ContactProfilePage({ username, profile, isLoading, online, onBack }) {
   );
 }
 
-function FriendRequestsPage({ currentUser, requests, isLoading, onBack, onRespond }) {
+function FriendRequestsPage({ currentUser, requests, conversations, isLoading, onBack, onRespond, onMessage }) {
+  const friends = conversations.filter((conversation) => conversation.kind === 'direct');
   const statusLabels = {
     pending: 'Awaiting your response',
     accepted: 'Accepted',
@@ -291,7 +292,23 @@ function FriendRequestsPage({ currentUser, requests, isLoading, onBack, onRespon
         </div>
       </header>
       <div className="profile-content">
+        <section aria-label="Friends" className="friend-request-history">
+          <h2 className="friend-requests-list-heading">Friends</h2>
+          {friends.length ? friends.map((friend) => (
+            <article className="friend-request-history-item" key={friend.room}>
+              <span className="profile-avatar" aria-hidden="true">
+                {(friend.username || friend.name || '?').slice(0, 1).toUpperCase()}
+              </span>
+              <div className="friend-request-history-copy">
+                <strong>{friend.username || friend.name}</strong>
+                <small>{friend.online ? 'Online' : 'Offline'}</small>
+              </div>
+              <button className="friend-list-message" onClick={() => onMessage(friend.username)} type="button">Message</button>
+            </article>
+          )) : <p className="friend-request-history-empty">No friends yet.</p>}
+        </section>
         <section aria-label="Incoming friend requests" className="friend-request-history">
+          <h2 className="friend-requests-list-heading">Friend requests</h2>
           {isLoading ? <p className="friend-request-history-empty">Loading requests…</p> : requests.length ? (
             requests.map((request) => (
               <article className="friend-request-history-item" key={request.id}>
@@ -1173,8 +1190,10 @@ function App() {
         ) : requestsOpen ? (
           <FriendRequestsPage
             currentUser={currentUser}
+            conversations={conversations}
             isLoading={requestHistoryLoading}
             onBack={handleOpenChats}
+            onMessage={handleStartDirect}
             onRespond={handleRespondFriendRequest}
             requests={receivedRequestHistory}
           />
