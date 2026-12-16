@@ -274,6 +274,38 @@ function ContactProfilePage({ username, profile, isLoading, online, onBack }) {
   );
 }
 
+function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting }) {
+  return (
+    <main className="chat-window profile-page settings-page">
+      <header className="profile-header">
+        <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
+        <div>
+          <p>YOUR ACCOUNT</p>
+          <h1>Settings</h1>
+        </div>
+      </header>
+      <div className="profile-content">
+        <section className="settings-card" aria-labelledby="account-settings-heading">
+          <div className="settings-section-heading">
+            <h2 id="account-settings-heading">Account</h2>
+            <p>Manage your Reishi account.</p>
+          </div>
+          <div className="settings-action-row">
+            <div><strong>Log out</strong><p>Sign out of this account on this device.</p></div>
+            <button className="profile-logout" onClick={onLogout} type="button">Log out</button>
+          </div>
+          <div className="settings-action-row danger">
+            <div><strong>Delete account</strong><p>Permanently delete your account and its data.</p></div>
+            <button className="profile-signout" disabled={isDeleting} onClick={onDeleteAccount} type="button">
+              {isDeleting ? 'Deleting…' : 'Delete account'}
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function FriendRequestsPage({ currentUser, requests, conversations, isLoading, onBack, onRespond, onMessage }) {
   const friends = conversations.filter((conversation) => conversation.kind === 'direct');
   const statusLabels = {
@@ -434,6 +466,7 @@ function App() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileDeleting, setProfileDeleting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -1233,10 +1266,21 @@ function App() {
   };
 
   const handleOpenProfile = () => {
+    setSettingsOpen(false);
     setContactProfileUsername('');
     setRequestsOpen(false);
     setGroupsOpen(false);
     setProfileOpen(true);
+    setInfoOpen(false);
+    setMobileView('chat');
+  };
+
+  const handleOpenSettings = () => {
+    setProfileOpen(false);
+    setRequestsOpen(false);
+    setGroupsOpen(false);
+    setContactProfileUsername('');
+    setSettingsOpen(true);
     setInfoOpen(false);
     setMobileView('chat');
   };
@@ -1291,6 +1335,7 @@ function App() {
   };
 
   const handleOpenChats = () => {
+    setSettingsOpen(false);
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
@@ -1299,6 +1344,7 @@ function App() {
   };
 
   const handleOpenGroups = () => {
+    setSettingsOpen(false);
     setProfileOpen(false);
     setRequestsOpen(false);
     setContactProfileUsername('');
@@ -1308,6 +1354,7 @@ function App() {
   };
 
   const handleOpenFriendRequests = () => {
+    setSettingsOpen(false);
     setProfileOpen(false);
     setGroupsOpen(false);
     setContactProfileUsername('');
@@ -1325,6 +1372,7 @@ function App() {
 
   const handleViewContactProfile = (username) => {
     if (!username) return;
+    setSettingsOpen(false);
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
@@ -1364,12 +1412,14 @@ function App() {
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
+          onOpenSettings={handleOpenSettings}
           onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
           onToggleSidebar={() => setSidebarHidden((hidden) => !hidden)}
           onOpenFriendRequests={handleOpenFriendRequests}
           onOpenGroups={handleOpenGroups}
           onOpenProfile={handleOpenProfile}
           profileActive={profileOpen}
+          settingsActive={settingsOpen}
           requestsActive={requestsOpen}
           groupsActive={groupsOpen}
           sidebarHidden={sidebarHidden}
@@ -1400,6 +1450,13 @@ function App() {
             online={Boolean(contactProfile?.online ?? activeConversation?.online)}
             profile={contactProfile}
             username={contactProfileUsername}
+          />
+        ) : settingsOpen ? (
+          <SettingsPage
+            isDeleting={profileDeleting}
+            onBack={handleOpenChats}
+            onDeleteAccount={handleDeleteAccount}
+            onLogout={logout}
           />
         ) : requestsOpen ? (
           <FriendRequestsPage
