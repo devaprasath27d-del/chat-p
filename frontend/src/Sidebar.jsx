@@ -66,10 +66,7 @@ export default function Sidebar({
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>Reishi</span>
         </div>
-        <div className="sidebar-top-actions">
-          
-          
-        </div>
+       
       </header>
 
       <div className="sidebar-heading">
