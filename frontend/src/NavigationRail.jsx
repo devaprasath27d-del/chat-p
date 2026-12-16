@@ -7,17 +7,13 @@ export default function NavigationRail({
   onToggleSidebar,
   onOpenFriendRequests,
   onOpenGroups,
-  onOpenProfile,
   profileActive,
   settingsActive,
   requestsActive,
   groupsActive,
   sidebarHidden,
 }) {
-  const handleToggleNavigation = () => {
-    if (profileActive) onOpenChats();
-    else onOpenProfile();
-  };
+  
 
   return (
     <nav className={`navigation-rail${sidebarHidden ? ' expanded' : ''}`} aria-label="Main navigation">
@@ -34,7 +30,7 @@ export default function NavigationRail({
         </svg>
         <span className="rail-label">{sidebarHidden ? '' : 'Hide sidebar'}</span>
       </button>
-      <button aria-label="Chats" className={`rail-action${!profileActive && !requestsActive && !groupsActive ? ' active' : ''}`} onClick={onOpenChats} title="Chats" type="button">
+      <button aria-label="Chats" className={`rail-action${!profileActive && !settingsActive && !requestsActive && !groupsActive ? ' active' : ''}`} onClick={onOpenChats} title="Chats" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.1A7.5 7.5 0 1 1 20 11.5Z" />
           <path d="M8.5 11.5h7M8.5 14.5h4" />
@@ -73,17 +69,6 @@ export default function NavigationRail({
         <span className="rail-label">Friend requests</span>
       </button>
 
-      <button
-        aria-label={`View profile for ${currentUser}`}
-        aria-pressed={profileActive}
-        className={`rail-user${profileActive ? ' active' : ''}`}
-        onClick={handleToggleNavigation}
-        title={`Profile: ${currentUser}`}
-        type="button"
-      >
-        {(currentUser || '?').slice(0, 1).toUpperCase()}
-        <span className="rail-label">Profile</span>
-      </button>
       <button
       aria-label="Settings"
       aria-pressed={settingsActive}
