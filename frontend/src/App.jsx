@@ -1170,6 +1170,12 @@ function App() {
   };
 
   const handleOpenSettings = () => {
+    if (settingsOpen) {
+      setSettingsOpen(false);
+      setProfileOpen(false);
+      setMobileView('sidebar');
+      return;
+    }
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
