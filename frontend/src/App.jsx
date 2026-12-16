@@ -152,7 +152,7 @@ function ContactProfilePage({ username, profile, isLoading, online, onBack }) {
   );
 }
 
-function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting, currentUser, profileActive, onOpenChats, onOpenProfile }) {
+function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting, currentUser, profileActive, onOpenChats, onOpenProfile, theme, onToggleTheme }) {
   const handleToggleNavigation = () => {
     if (profileActive) onOpenChats();
     else onOpenProfile();
@@ -166,6 +166,7 @@ function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting, currentUs
         </div>
       </header>
       <div className="profile-content">
+        
         <section className="settings-card" aria-labelledby="account-settings-heading">
           <div className="settings-section-heading">
             <h2 id="account-settings-heading">Account</h2>
@@ -184,6 +185,17 @@ function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting, currentUs
               {(currentUser || '?').slice(0, 1).toUpperCase()}
               <span className="rail-label">Profile</span>
              </button>
+          </div>
+           <div className="settings-action-row">
+            <div><strong>Night vision</strong><p>Use a darker color theme.</p></div>
+            <button
+              aria-checked={theme === 'dark'}
+              aria-label="Night vision"
+              className={`settings-switch${theme === 'dark' ? ' enabled' : ''}`}
+              onClick={onToggleTheme}
+              role="switch"
+              type="button"
+            ><span /></button>
           </div>
           <div className="settings-action-row">
             <div><strong>Log out</strong><p>Sign out of this account on this device.</p></div>
@@ -1377,7 +1389,9 @@ function App() {
             onOpenChats={handleOpenChats}
             onOpenProfile={handleOpenProfile}
             onLogout={logout}
+            onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}
             profileActive={profileOpen}
+            theme={theme}
           />
         ) : requestsOpen ? (
           <FriendRequestsPage

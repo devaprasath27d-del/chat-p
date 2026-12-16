@@ -68,15 +68,7 @@ export default function Sidebar({
         </div>
         <div className="sidebar-top-actions">
           
-          <button
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-            className="theme-toggle"
-            onClick={onToggleTheme}
-            title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-            type="button"
-          >
-            {theme === 'light' ? '☾' : '☼'}
-          </button>
+          
         </div>
       </header>
 
