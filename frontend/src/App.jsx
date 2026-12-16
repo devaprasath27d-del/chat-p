@@ -10,6 +10,21 @@ import ProfilePage from './ProfilePage';
 
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
+function avatarText(value) {
+  return (value || '#').slice(0, 1).toUpperCase();
+}
+
+function formatLastSeen(value) {
+  if (!value) return 'Offline';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Offline';
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return 'Last seen just now';
+  if (minutes < 60) return `Last seen ${minutes}m ago`;
+  if (minutes < 1440) return `Last seen ${Math.floor(minutes / 60)}h ago`;
+  return `Last seen ${date.toLocaleDateString()}`;
+}
+
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -213,8 +228,24 @@ function SettingsPage({ onBack, onLogout, onDeleteAccount, isDeleting, currentUs
   );
 }
 
-function FriendRequestsPage({ currentUser, requests, conversations, isLoading, onBack, onRespond, onMessage }) {
+function FriendRequestsPage({
+  currentUser,
+  requests,
+  friendRequests,
+  conversations,
+  users,
+  search,
+  onSearchChange,
+  isLoading,
+  onBack,
+  onRespond,
+  onMessage,
+  onStartDirect,
+  onViewProfile,
+}) {
   const friends = conversations.filter((conversation) => conversation.kind === 'direct');
+  const incomingRequests = friendRequests.filter((request) => request.recipient === currentUser);
+  const outgoingRequests = friendRequests.filter((request) => request.requester === currentUser);
   const statusLabels = {
     pending: 'Awaiting your response',
     accepted: 'Accepted',
@@ -226,10 +257,69 @@ function FriendRequestsPage({ currentUser, requests, conversations, isLoading, o
       <header className="profile-header">
         <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
         <div>
-          <p>YOUR CONNECTIONS</p>
-          <h1>Friend requests</h1>
+          
+          <h1>Friends</h1>
         </div>
       </header>
+
+      <div className="search-control">
+        <label aria-hidden="true" htmlFor="people-search">⌕</label>
+        <input
+          aria-label="Search people"
+          autoComplete="off"
+          id="people-search"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Find a person"
+          value={search}
+        />
+        {search && (
+          <button aria-label="Clear search" onClick={() => onSearchChange('')} type="button">
+            ×
+          </button>
+        )}
+      </div>
+
+      {search.trim() && (
+        <section className="directory-section" aria-label="People">
+          
+          {users.length ? users.map((person) => (
+            <div
+              className="directory-person"
+              key={person.username}
+            >
+              <span className="avatar-wrap">
+                <button
+                  aria-label={`View profile for ${person.username}`}
+                  className="search-avatar-button"
+                  onClick={() => onViewProfile(person.username)}
+                  title={`View profile for ${person.username}`}
+                  type="button"
+                >
+                  <span className="conversation-avatar">
+                    {avatarText(person.username)}
+                  </span>
+                  <span className={`presence-indicator${person.online ? ' online' : ''}`} />
+                </button>
+              </span>
+              <span className="person-copy">
+                <strong>{person.username}</strong>
+                <small>{person.online ? 'Online' : formatLastSeen(person.last_seen)}</small>
+              </span>
+              <span className="person-actions">
+                {conversations.some((conversation) => conversation.kind === 'direct' && conversation.username === person.username) ? (
+                  <button className="directory-action" onClick={() => onStartDirect(person.username)} type="button">Message</button>
+                ) : incomingRequests.some((request) => request.requester === person.username) ? (
+                  <span className="friend-request-pending">Respond below</span>
+                ) : outgoingRequests.some((request) => request.recipient === person.username) ? (
+                  <span className="friend-request-pending">Request sent</span>
+                ) : (
+                  <button className="directory-action" onClick={() => onStartDirect(person.username)} type="button">Add friend</button>
+                )}
+              </span>
+            </div>
+          )) : <p className="directory-empty">No matching people</p>}
+        </section>
+      )}
       <div className="profile-content">
         <section aria-label="Friends" className="friend-request-history">
           <h2 className="friend-requests-list-heading">Friends</h2>
@@ -1343,17 +1433,8 @@ function App() {
           activeRoom={activeRoom}
           conversations={conversations}
           currentUser={currentUser}
-          friendRequests={friendRequests}
           mobileHidden={mobileView === 'chat'}
-          onLogout={logout}
-          onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}
-          onSearchChange={handleDirectorySearch}
           onSelectConversation={handleSelectConversation}
-          onStartDirect={handleStartDirect}
-          onViewProfile={handleViewContactProfile}
-          search={directorySearch}
-          theme={theme}
-          users={directoryUsers}
         />
         {contactProfileUsername ? (
           <ContactProfilePage
@@ -1397,11 +1478,17 @@ function App() {
           <FriendRequestsPage
             currentUser={currentUser}
             conversations={conversations}
+            friendRequests={friendRequests}
             isLoading={requestHistoryLoading}
+            onSearchChange={handleDirectorySearch}
             onBack={handleOpenChats}
             onMessage={handleStartDirect}
             onRespond={handleRespondFriendRequest}
+            onStartDirect={handleStartDirect}
+            onViewProfile={handleViewContactProfile}
             requests={receivedRequestHistory}
+            search={directorySearch}
+            users={directoryUsers}
           />
         ) : groupsOpen ? (
           <GroupsPage

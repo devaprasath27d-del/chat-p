@@ -128,6 +128,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .friend-req:hover, .friend-req.active { transform: translateY(-1px); box-shadow: 0 0 0 3px var(--surface-active); }
 .friend-req:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .friend-request-history { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: 0 16px 42px rgba(30, 44, 63, 0.06); }
+.friend-requests-page .profile-content { display: grid; gap: 20px; }
 .friend-requests-list-heading { margin: 0; padding: 15px 18px; border-bottom: 1px solid var(--line); color: var(--faint); font-size: 10px; font-weight: 760; letter-spacing: 1.1px; text-transform: uppercase; }
 .friend-list-message { padding: 8px 11px; border: 1px solid var(--accent); border-radius: 8px; color: #fff; background: var(--accent); font-size: 10px; font-weight: 620; cursor: pointer; }
 .friend-list-message:hover { filter: brightness(0.94); }
@@ -140,7 +141,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .friend-request-status { color: var(--faint); font-size: 11px; font-weight: 620; }
 .friend-request-status.pending { color: var(--accent); }
 .friend-request-status.accepted { color: var(--success); }
-.friend-request-history-empty { margin: 0; padding: 24px; color: var(--muted); font-size: 12px; text-align: center; }
+.friend-request-history-empty { margin:   0; padding: 24px; color: var(--muted); font-size: 12px; text-align: center; }
 .friend-requests-page .friend-request-actions { margin-left: 4px; }
 .friend-requests-page .friend-request-actions button { padding: 8px 11px; font-size: 10px; }
 .profile-page { overflow-y: auto; }
@@ -149,7 +150,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .profile-back:hover { color: var(--accent); background: var(--surface-hover); }
 .profile-header p { margin: 0 0 4px; color: var(--faint); font-size: 9px; font-weight: 750; letter-spacing: 0.1em; }
 .profile-header h1 { margin: 0; font-size: 17px; font-weight: 680; }
-.profile-content { width: min(660px, 100%); margin: 0 auto; padding: clamp(24px, 6vh, 58px) clamp(18px, 4vw, 42px); }
+.profile-content { width: min(660px, 100%); margin: 0 auto; padding: clamp(24px, 6vh, 58px) clamp(18px, 4vw, 42px);  }
 .profile-card { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: 0 16px 42px rgba(30, 44, 63, 0.06); }
 .profile-identity { display: grid; justify-items: center; padding: 36px 24px 28px; border-bottom: 1px solid var(--line); }
 .profile-avatar { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: #1e2c3f; background: var(--blush); font-size: 28px; font-weight: 700; }
@@ -252,11 +253,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .sidebar-heading h1 { margin: 4px 0 0; color: var(--text); font-size: 22px; font-weight: 620; letter-spacing: 0; }
 .conversation-total { min-width: 25px; padding: 4px 7px; border-radius: 8px; color: var(--muted); background: var(--panel); font-size: 10px; text-align: center; }
 .search-control {
-  height: 38px;
+  height: 50px;
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 0 16px 14px;
+  margin: 20px 16px 14px 16px;
   padding: 0 10px;
   border: 1px solid var(--line);
   background: var(--surface-soft);
