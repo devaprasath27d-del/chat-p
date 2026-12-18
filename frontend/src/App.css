@@ -573,14 +573,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 @keyframes typingPulse { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
 
 @media (max-width: 760px) {
-  .messenger-layout { grid-template-columns: minmax(0, 1fr); overflow: visible; border: 0; border-radius: 0; }
+  html:has(.messenger-shell) { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+  body:has(.messenger-shell) { position: fixed; inset: 0; width: 100%; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+  #root:has(.messenger-shell), .theme-root:has(.messenger-shell), .messenger-shell {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .messenger-layout { height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); overflow: hidden; border: 0; border-radius: 0; }
+  .messenger-layout.mobile-menu-open { overflow: visible; }
+  .sidebar-pane, .chat-window { height: 100%; min-height: 0; }
   .sidebar-pane, .chat-window { grid-column: 1; grid-row: 1; }
   .messenger-shell.show-chat .sidebar-pane, .messenger-shell.show-sidebar .chat-window { display: none; }
   .messenger-shell.show-sidebar .sidebar-pane, .messenger-shell.show-chat .chat-window { display: flex; }
   .mobile-back { display: block; }
   .chat-menu-button { display: grid; }
   .chat-menu-button { width: 34px; }
-  .message-list { padding: 16px 14px 22px; }
+  .message-list { padding: 16px 14px 22px; overscroll-behavior: contain; }
   .message-row { max-width: 88%; }
   .connection-state { font-size: 0; }
   .connection-state > span { width: 8px; height: 8px; }
