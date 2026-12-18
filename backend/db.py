@@ -1,8 +1,8 @@
 import os
-import sqlite3
-from datetime import datetime, timezone
 from pathlib import Path
+from datetime import datetime, timezone
 
+from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 
 try:
@@ -13,38 +13,35 @@ else:
     mysql = mysql.connector
 
 
-DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).with_name("chat.db")))
+load_dotenv(Path(__file__).with_name(".env"))
+
 DB_HOST = os.environ.get("DB_HOST", "").strip()
-DB_NAME = os.environ.get("DB_NAME", "test").strip()
+DB_NAME = os.environ.get("DB_NAME", "chat_app").strip()
 
 
 def uses_mysql():
-    return bool(DB_HOST)
+    return True
 
 
 def get_db_connection():
-    if uses_mysql():
-        if mysql is None:
-            raise RuntimeError("Install mysql-connector-python to use MySQL/TiDB")
-        config = {
-            "host": DB_HOST,
-            "port": int(os.environ.get("DB_PORT", 4000)),
-            "user": os.environ.get("DB_USER", ""),
-            "password": os.environ.get("DB_PASSWORD", ""),
-            "database": DB_NAME,
-            "connection_timeout": 10,
-        }
-        ssl_ca = os.environ.get("DB_SSL_CA")
-        if ssl_ca:
-            config["ssl_ca"] = ssl_ca
-            config["ssl_verify_cert"] = True
-            config["ssl_verify_identity"] = True
-        return mysql.connect(**config)
-
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH, timeout=10)
-    connection.row_factory = sqlite3.Row
-    return connection
+    if mysql is None:
+        raise RuntimeError("Install mysql-connector-python to use MySQL")
+    if not DB_HOST:
+        raise RuntimeError("Set DB_HOST to your MySQL server address")
+    config = {
+        "host": DB_HOST,
+        "port": int(os.environ.get("DB_PORT", 3306)),
+        "user": os.environ.get("DB_USER", "root"),
+        "password": os.environ.get("DB_PASSWORD", ""),
+        "database": DB_NAME,
+        "connection_timeout": 10,
+    }
+    ssl_ca = os.environ.get("DB_SSL_CA")
+    if ssl_ca:
+        config["ssl_ca"] = ssl_ca
+        config["ssl_verify_cert"] = True
+        config["ssl_verify_identity"] = True
+    return mysql.connect(**config)
 
 
 def _cursor(connection):
@@ -299,7 +296,7 @@ def create_user(username, password):
         return True
     except Exception as error:
         connection.rollback()
-        if (mysql is not None and isinstance(error, mysql.IntegrityError)) or isinstance(error, sqlite3.IntegrityError):
+        if mysql is not None and isinstance(error, mysql.IntegrityError):
             return False
         raise
     finally:
@@ -463,7 +460,7 @@ def update_user_profile(username, new_username, bio):
         return True
     except Exception as error:
         connection.rollback()
-        if (mysql is not None and isinstance(error, mysql.IntegrityError)) or isinstance(error, sqlite3.IntegrityError):
+        if mysql is not None and isinstance(error, mysql.IntegrityError):
             return "conflict"
         raise
     finally:
@@ -683,7 +680,7 @@ def create_group_room(room, created_by):
         return True
     except Exception as error:
         connection.rollback()
-        if (mysql is not None and isinstance(error, mysql.IntegrityError)) or isinstance(error, sqlite3.IntegrityError):
+        if mysql is not None and isinstance(error, mysql.IntegrityError):
             return False
         raise
     finally:

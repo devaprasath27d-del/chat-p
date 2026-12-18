@@ -12,12 +12,24 @@ Tech Stack
 
 • Frontend: React, Vite
 • Backend: Python, Flask
-• Database: SQLite / MySQL
+• Database: MySQL
 
 Getting Started
 
 
-1. Start the Backend
+1. Configure MySQL
+
+Start your MySQL server, then create the application database in MySQL Workbench:
+
+```sql
+CREATE DATABASE chat_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Copy `backend/.env.example` to `backend/.env` and set `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD` to the values used by your MySQL Workbench connection. For a local server, the host and port are commonly `127.0.0.1` and `3306`. Keep `backend/.env` private. The backend creates its tables when it starts.
+
+MySQL Workbench is the database client. The app connects to the MySQL Server configured in Workbench; both will see the same `chat_app` schema when using the same server and credentials.
+
+2. Start the Backend
 
 bash
 cd backend
@@ -25,7 +37,7 @@ pip install -r requirements.txt
 python app.py
 Use code with caution.
 
-2. Start the Frontend
+3. Start the Frontend
 
 bash
 cd frontend
@@ -33,9 +45,3 @@ npm install
 npm run dev
 Use code with caution.
 
-Environment Variables
-
-Create a .env file in the root or backend directory and configure the following keys:
-• SECRET_KEY — Secret key for session management
-• JWT_SECRET_KEY — Key used to sign authentication tokens
-• DATABASE_URL — Connection string or path to your database
