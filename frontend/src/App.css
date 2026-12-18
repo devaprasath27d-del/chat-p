@@ -251,14 +251,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   border-radius: 9px;
 }
 .sidebar-account { max-width: 140px; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-heading { min-height: 82px; display: flex; align-items: center; justify-content: space-between; padding: 15px 20px 10px; }
+.sidebar-heading {  display: flex; align-items: center; justify-content: space-between; padding: 0px 20px 50px; }
 .section-overline, .directory-section h2, .conversation-list-heading h2 {
   color: var(--faint);
-  font-size: 9px;
+  font-size: 15px;
   font-weight: 760;
   letter-spacing: 1.15px;
 }
-.sidebar-heading h1 { margin: 4px 0 0; color: var(--text); font-size: 22px; font-weight: 620; letter-spacing: 0; }
 .conversation-total { min-width: 25px; padding: 4px 7px; border-radius: 8px; color: var(--muted); background: var(--panel); font-size: 10px; text-align: center; }
 .search-control {
   height: 50px;
@@ -602,7 +601,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 
 @media (max-width: 420px) {
   .sidebar-topbar { height: 60px; padding-inline: 14px; }
-  .sidebar-heading { min-height: 72px; padding-inline: 17px; }
   .search-control { margin-inline: 12px; }
   .chat-header { height: 62px; min-height: 62px; gap: 8px; padding-inline: 10px; }
   .header-avatar { width: 35px; height: 35px; }
@@ -732,7 +730,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   }
 
   .sidebar-heading {
-    margin: 0 2px 15px;
+    margin: 0 0px 0px;
   }
 
   .sidebar-heading h1 {

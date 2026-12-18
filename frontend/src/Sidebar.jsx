@@ -63,20 +63,7 @@ export default function Sidebar({
        
       </header>
 
-      <div className="sidebar-heading">
-        <div>
-          <span className="section-overline">MESSAGES</span>
-          <h1>Chats</h1>
-        </div>
-        
-      </div>
-
-
-
-      <div className="conversation-list-heading">
-        <h2>RECENT</h2>
-        <span>Sorted by activity</span>
-      </div>
+    
       <div aria-label="Filter conversations" className="conversation-filters" role="tablist">
         {[
           ['all', 'All'],
