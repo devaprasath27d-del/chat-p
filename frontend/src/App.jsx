@@ -121,6 +121,7 @@ function App() {
   const [typingUsers, setTypingUsers] = useState([]);
   const [replyTarget, setReplyTarget] = useState(null);
   const [mobileView, setMobileView] = useState('sidebar');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
   const [commandUsers, setCommandUsers] = useState([]);
@@ -1049,7 +1050,8 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername ? ' with-info' : ''}${sidebarHidden ? ' sidebar-collapsed' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername ? ' with-info' : ''}${sidebarHidden ? ' sidebar-collapsed' : ''}${mobileMenuOpen ? ' mobile-menu-open' : ''}`}>
+        {mobileMenuOpen && <button aria-label="Close navigation menu" className="mobile-menu-backdrop" onClick={() => setMobileMenuOpen(false)} type="button" />}
         <NavigationRail
           currentUser={currentUser}
           onOpenChats={handleOpenChats}
@@ -1064,6 +1066,8 @@ function App() {
           requestsActive={requestsOpen}
           groupsActive={groupsOpen}
           sidebarHidden={sidebarHidden}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobileMenu={() => setMobileMenuOpen(false)}
         />
 
 
@@ -1073,6 +1077,7 @@ function App() {
           conversations={conversations}
           currentUser={currentUser}
           mobileHidden={mobileView === 'chat'}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onSelectConversation={handleSelectConversation}
         />
         {contactProfileUsername ? (
@@ -1148,6 +1153,7 @@ function App() {
             messages={messages}
             onCopy={handleCopyMessage}
             onBack={() => setMobileView('sidebar')}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onPinMessage={handlePinMessage}
             onToggleInfo={() => setInfoOpen((value) => !value)}
             onCancelReply={() => setReplyTarget(null)}

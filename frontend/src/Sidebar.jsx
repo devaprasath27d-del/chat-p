@@ -37,6 +37,7 @@ export default function Sidebar({
   conversations,
   activeRoom,
   mobileHidden,
+  onOpenMobileMenu,
   onSelectConversation,
 }) {
   const [filter, setFilter] = useState('all');
@@ -50,6 +51,11 @@ export default function Sidebar({
   return (
     <aside className={`sidebar-pane${mobileHidden ? ' mobile-hidden' : ''}`}>
       <header className="sidebar-topbar">
+        <button aria-label="Open navigation menu" className="mobile-menu-button" onClick={onOpenMobileMenu} type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>Reishi</span>

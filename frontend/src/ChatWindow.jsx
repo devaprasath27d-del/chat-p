@@ -43,6 +43,7 @@ export default function ChatWindow({
   onPinMessage,
   onMarkRead,
   onBack,
+  onOpenMobileMenu,
   onToggleInfo,
   onViewProfile,
   onStartCall,
@@ -308,6 +309,11 @@ export default function ChatWindow({
     <main className="chat-window">
       <header className="chat-header">
         <button aria-label="Back to conversations" className="mobile-back" onClick={onBack} type="button">‹</button>
+        <button aria-label="Open navigation menu" className="mobile-menu-button chat-menu-button" onClick={onOpenMobileMenu} type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
         {conversation.kind === 'direct' ? (
           <button
             aria-label={`View profile for ${conversation.name}`}
