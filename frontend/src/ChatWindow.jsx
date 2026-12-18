@@ -399,18 +399,7 @@ export default function ChatWindow({
       </section>
 
       <footer className="composer-area">
-        {suggestions.length > 0 && (
-          <div className="smart-replies" aria-label="Conversation starters and quick replies">
-            <span>{messages.length ? 'QUICK REPLY' : 'GOOD CONVERSATIONS START HERE'}</span>
-            <div>
-              {suggestions.map((suggestion) => (
-                <button key={suggestion} onClick={() => { setDraft(suggestion); composerRef.current?.focus(); }} type="button">
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        
         {replyTarget && (
           <div className="reply-banner">
             <span className="reply-rule" />
@@ -496,7 +485,7 @@ export default function ChatWindow({
             {isSending ? 'Sending' : 'Send'} <span aria-hidden="true">↗</span>
           </button>
         </form>
-        <p className="composer-footnote">Enter to send <span>·</span> Shift + Enter for a new line <span>·</span> Esc to cancel reply</p>
+        
       </footer>
     </main>
   );
