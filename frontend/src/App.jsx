@@ -15,21 +15,6 @@ import GroupsPage from './GroupsPage';
 
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-function avatarText(value) {
-  return (value || '#').slice(0, 1).toUpperCase();
-}
-
-function formatLastSeen(value) {
-  if (!value) return 'Offline';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Offline';
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-  if (minutes < 1) return 'Last seen just now';
-  if (minutes < 60) return `Last seen ${minutes}m ago`;
-  if (minutes < 1440) return `Last seen ${Math.floor(minutes / 60)}h ago`;
-  return `Last seen ${date.toLocaleDateString()}`;
-}
-
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -1204,10 +1189,6 @@ function App() {
   );
 }
   
-
-
-
-
 
 
 

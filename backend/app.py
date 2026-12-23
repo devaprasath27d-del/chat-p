@@ -51,8 +51,8 @@ from db import (
 
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY") or app.config["SECRET_KEY"]
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.environ.get("SECRET") or secrets.token_hex(32)
+app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY") or os.environ.get("JWT_SECRET") or app.config["SECRET_KEY"]
 allowed_origins = [origin.strip() for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "*").split(",") if origin.strip()]
 CORS(app, origins=allowed_origins)
 jwt = JWTManager(app)
