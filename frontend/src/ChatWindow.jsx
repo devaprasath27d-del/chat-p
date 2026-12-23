@@ -449,6 +449,13 @@ export default function ChatWindow({
           </div>
         )}
         {composerError && <p className="composer-error" role="alert">{composerError}</p>}
+        {suggestions.length && (
+          <div className="suggestions" aria-label="Suggested replies">
+            {suggestions.map((s) => (
+              <span key={s} className="suggestion-chip" onClick={() => setDraft((val) => `${val} ${s}`)}>{s}</span>
+            ))}
+          </div>
+        )}
         <form className="composer" onSubmit={submit}>
           <input
             accept="image/jpeg,image/png,image/gif,image/webp,audio/webm,audio/ogg,audio/mp4,audio/wav,audio/mpeg,application/pdf"
