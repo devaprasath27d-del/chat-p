@@ -383,6 +383,12 @@ def get_room_pin(room):
     return jsonify(get_pinned_message(room))
 
 
+@app.get("/api/ai/suggest")
+def ai_suggest():
+    # Dummy suggestions based on last message text (placeholder)
+    return jsonify({"suggestions": ["Sure!", "I agree", "Tell me more"]})
+
+
 @app.get("/api/attachments/<int:attachment_id>")
 @jwt_required()
 def get_attachment(attachment_id):
