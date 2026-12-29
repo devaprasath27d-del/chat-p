@@ -19,11 +19,11 @@ export default function CallsPage({ friends, history, onStartCall }) {
   return (
     <main className="profile-page calls-page">
       <header className="profile-header">
-        <div><p className="eyebrow">STAY IN TOUCH</p><h1>Calls</h1><p className="calls-intro">Call a friend or revisit a recent conversation.</p></div>
+        <div><p className="eyebrow"></p><h1>Calls</h1><p className="calls-intro"></p></div>
       </header>
       <div className="profile-content calls-content">
         <section className="friend-request-history calls-friends">
-          <h2 className="friend-requests-list-heading">Friends <span>{friends.length}</span></h2>
+          <h2 className="friend-requests-list-heading">Friends</h2>
           {friends.length ? friends.map((friend) => (
             <div className="friend-request-history-item" key={friend.room}>
               <span className="conversation-avatar">{avatarText(friend.name || friend.username)}</span>
