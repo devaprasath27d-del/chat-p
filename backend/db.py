@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 try:
     import mysql.connector
