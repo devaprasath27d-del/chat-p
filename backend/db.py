@@ -32,7 +32,7 @@ def get_db_connection():
         "host": DB_HOST,
         "port": int(os.environ.get("DB_PORT", 3306)),
         "user": os.environ.get("DB_USER", "root"),
-        "password": os.environ.get("DB_PASSWORD", ""),
+        "password": os.environ.get("DB_PASSWORD", "1234"),
         "database": DB_NAME,
         "connection_timeout": 10,
     }
