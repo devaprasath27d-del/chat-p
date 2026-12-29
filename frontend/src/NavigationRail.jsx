@@ -7,10 +7,12 @@ export default function NavigationRail({
   onToggleSidebar,
   onOpenFriendRequests,
   onOpenGroups,
+  onOpenCalls,
   profileActive,
   settingsActive,
   requestsActive,
   groupsActive,
+  callsActive,
   sidebarHidden,
   mobileOpen = false,
   onCloseMobileMenu,
@@ -35,12 +37,18 @@ export default function NavigationRail({
         </svg>
         <span className="rail-label">{sidebarHidden ? '' : 'Hide sidebar'}</span>
       </button>
-      <button aria-label="Chats" className={`rail-action${!profileActive && !settingsActive && !requestsActive && !groupsActive ? ' active' : ''}`} onClick={invoke(onOpenChats)} title="Chats" type="button">
+      <button aria-label="Chats" className={`rail-action${!profileActive && !settingsActive && !requestsActive && !groupsActive && !callsActive ? ' active' : ''}`} onClick={invoke(onOpenChats)} title="Chats" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.1A7.5 7.5 0 1 1 20 11.5Z" />
           <path d="M8.5 11.5h7M8.5 14.5h4" />
         </svg>
         <span className="rail-label">Chats</span>
+      </button>
+      <button aria-label="Calls" aria-pressed={callsActive} className={`rail-action${callsActive ? ' active' : ''}`} onClick={invoke(onOpenCalls)} title="Calls" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M7 3.8 4.8 5.2c-.7.5-.9 1.4-.5 2.2 2.6 5.6 6.7 9.7 12.3 12.3.8.4 1.7.2 2.2-.5l1.4-2.2-4.4-3-1.7 1.7a14.4 14.4 0 0 1-5.8-5.8L10 8.2 7 3.8Z" />
+        </svg>
+        <span className="rail-label">Calls</span>
       </button>
       <button aria-label="Open command palette" className="rail-action" onClick={invoke(onOpenCommands)} title="Search and jump (Ctrl/⌘ K)" type="button">
         <span aria-hidden="true">⌕</span>

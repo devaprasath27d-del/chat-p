@@ -12,6 +12,7 @@ import ContactProfilePage from './ContactProfilePage';
 import SettingsPage from './SettingsPage';
 import FriendRequestsPage from './FriendRequestsPage';
 import GroupsPage from './GroupsPage';
+import CallsPage from './CallsPage';
 
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -119,6 +120,10 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [callsOpen, setCallsOpen] = useState(false);
+  const [callHistory, setCallHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('reishi-call-history') || '[]'); } catch { return []; }
+  });
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [receivedRequestHistory, setReceivedRequestHistory] = useState([]);
   const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
@@ -162,6 +167,16 @@ function App() {
 
   const stopCall = useCallback((notify = true) => {
     const current = callRef.current;
+    if (current && !current.historySaved) {
+      const duration = current.connectedAt ? Math.max(0, Math.floor((Date.now() - current.connectedAt) / 1000)) : 0;
+      const entry = { id: `${Date.now()}-${Math.random()}`, peer: current.peer, mode: current.mode === 'video' ? 'video' : 'audio', direction: current.direction || 'outgoing', status: current.connectedAt ? 'completed' : 'missed', duration, endedAt: new Date().toISOString() };
+      setCallHistory((items) => {
+        const next = [entry, ...items].slice(0, 100);
+        localStorage.setItem('reishi-call-history', JSON.stringify(next));
+        return next;
+      });
+      current.historySaved = true;
+    }
     if (notify && current) {
       socketRef.current?.emit('call_signal', {
         room: current.room,
@@ -177,17 +192,18 @@ function App() {
     setCall(null);
   }, []);
 
-  const startCall = useCallback(async (mode) => {
-    if (!activeConversation || activeConversation.kind !== 'direct' || !socketRef.current?.connected) return;
+  const startCall = useCallback(async (mode, conversation = activeConversation) => {
+    if (!conversation || conversation.kind !== 'direct' || !socketRef.current?.connected) return;
     if (callRef.current) stopCall();
     try {
       const localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' });
-      const peer = activeConversation.username || activeConversation.name;
+      const peer = conversation.username || conversation.name;
       const nextCall = {
-        room: activeConversation.room,
+        room: conversation.room,
         peer,
         mode,
         status: 'calling',
+        direction: 'outgoing',
         localStream,
         remoteStream: null,
         muted: false,
@@ -201,7 +217,7 @@ function App() {
       localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
       pc.ontrack = (event) => setCall((value) => value ? { ...value, remoteStream: event.streams[0] } : value);
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected' } : value);
+        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected', connectedAt: value.connectedAt || Date.now() } : value);
         if (pc.connectionState === 'failed') { setError('The call could not connect.'); stopCall(); }
       };
       pc.onicecandidate = (event) => {
@@ -234,7 +250,7 @@ function App() {
       localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
       pc.ontrack = (event) => setCall((value) => value ? { ...value, remoteStream: event.streams[0] } : value);
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected' } : value);
+        if (pc.connectionState === 'connected') setCall((value) => value ? { ...value, status: 'connected', connectedAt: value.connectedAt || Date.now() } : value);
         if (pc.connectionState === 'failed') { setError('The call could not connect.'); stopCall(); }
       };
       pc.onicecandidate = (event) => {
@@ -628,7 +644,7 @@ function App() {
           return;
         }
         pendingCallCandidatesRef.current = [];
-        const incoming = { room, peer: from, mode: signal.mode === 'video' ? 'video' : 'audio', status: 'ringing', offer: signal.description, localStream: null, remoteStream: null };
+        const incoming = { room, peer: from, mode: signal.mode === 'video' ? 'video' : 'audio', status: 'ringing', direction: 'incoming', offer: signal.description, localStream: null, remoteStream: null };
         callRef.current = incoming;
         setCall(incoming);
       } else if (callRef.current?.room === room && callRef.current.peer === from) {
@@ -636,7 +652,7 @@ function App() {
           await peerConnectionRef.current.setRemoteDescription(signal.description).catch(() => {});
           for (const candidate of pendingCallCandidatesRef.current) await peerConnectionRef.current.addIceCandidate(candidate).catch(() => {});
           pendingCallCandidatesRef.current = [];
-          setCall((value) => value ? { ...value, status: 'connected' } : value);
+          setCall((value) => value ? { ...value, status: 'connected', connectedAt: value.connectedAt || Date.now() } : value);
         } else if (signal.type === 'candidate') {
           if (peerConnectionRef.current?.remoteDescription) await peerConnectionRef.current.addIceCandidate(signal.candidate).catch(() => {});
           else pendingCallCandidatesRef.current.push(signal.candidate);
@@ -796,6 +812,7 @@ function App() {
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setContactProfileUsername('');
     if (conversation.room !== activeRoom) {
       stopTyping(activeRoom);
@@ -999,6 +1016,7 @@ function App() {
     setContactProfileUsername('');
     setRequestsOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setProfileOpen(true);
     setInfoOpen(false);
     setMobileView('chat');
@@ -1014,6 +1032,7 @@ function App() {
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setContactProfileUsername('');
     setSettingsOpen(true);
     setInfoOpen(false);
@@ -1074,14 +1093,33 @@ function App() {
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setContactProfileUsername('');
     setMobileView('sidebar');
+  };
+
+  const handleOpenCalls = () => {
+    setSettingsOpen(false);
+    setProfileOpen(false);
+    setRequestsOpen(false);
+    setGroupsOpen(false);
+    setContactProfileUsername('');
+    setCallsOpen(true);
+    setInfoOpen(false);
+    setMobileView('chat');
+  };
+
+  const handleStartCallForFriend = (friend, mode) => {
+    setCallsOpen(false);
+    handleSelectConversation(friend);
+    startCall(mode, friend);
   };
 
   const handleOpenGroups = () => {
     setSettingsOpen(false);
     setProfileOpen(false);
     setRequestsOpen(false);
+    setCallsOpen(false);
     setContactProfileUsername('');
     setGroupsOpen(true);
     setInfoOpen(false);
@@ -1092,6 +1130,7 @@ function App() {
     setSettingsOpen(false);
     setProfileOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setContactProfileUsername('');
     setRequestsOpen(true);
     setInfoOpen(false);
@@ -1111,6 +1150,7 @@ function App() {
     setProfileOpen(false);
     setRequestsOpen(false);
     setGroupsOpen(false);
+    setCallsOpen(false);
     setContactProfile(null);
     setContactProfileLoading(true);
     setContactProfileUsername(username);
@@ -1153,11 +1193,13 @@ function App() {
           onToggleSidebar={() => setSidebarHidden((hidden) => !hidden)}
           onOpenFriendRequests={handleOpenFriendRequests}
           onOpenGroups={handleOpenGroups}
+          onOpenCalls={handleOpenCalls}
           onOpenProfile={handleOpenProfile}
           profileActive={profileOpen}
           settingsActive={settingsOpen}
           requestsActive={requestsOpen}
           groupsActive={groupsOpen}
+          callsActive={callsOpen}
           sidebarHidden={sidebarHidden}
           mobileOpen={mobileMenuOpen}
           onCloseMobileMenu={() => setMobileMenuOpen(false)}
@@ -1227,6 +1269,8 @@ function App() {
             search={directorySearch}
             users={directoryUsers}
           />
+        ) : callsOpen ? (
+          <CallsPage friends={conversations.filter((item) => item.kind === 'direct')} history={callHistory} onStartCall={handleStartCallForFriend} />
         ) : groupsOpen ? (
           <GroupsPage
             conversations={conversations}
@@ -1264,7 +1308,7 @@ function App() {
             typingUsers={typingUsers}
           />
         )}
-        {infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !contactProfileUsername && (
+        {infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !callsOpen && !contactProfileUsername && (
           <ConversationDrawer
             conversation={activeConversation}
             messages={messages}

@@ -146,6 +146,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .friend-request-status.pending { color: var(--accent); }
 .friend-request-status.accepted { color: var(--success); }
 .friend-request-history-empty { margin:   0; padding: 24px; color: var(--muted); font-size: 12px; text-align: center; }
+.calls-page .profile-content { display: grid; align-content: start; gap: 20px; }
+.calls-page .profile-header > div { display: grid; gap: 4px; }
+.calls-page .profile-header .eyebrow { margin: 0; }
+.calls-page .profile-header .calls-intro { margin: 0; color: var(--muted); font-size: 11px; font-weight: 450; letter-spacing: 0; }
+.calls-page .calls-content { width: min(900px, 100%); }
+.calls-actions { display: flex; gap: 7px; }
+.calls-actions button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--accent); background: var(--surface); cursor: pointer; }
+.calls-actions button:hover { background: var(--surface-hover); }
+.calls-actions svg { width: 17px; height: 17px; }
+.calls-time { flex: 0 0 auto; color: var(--faint); font-size: 10px; }
+.call-history-status { color: var(--accent); font-size: 16px; }
+.call-history-status.missed { color: #c66d75; }
 .friend-requests-page .friend-request-actions { margin-left: 4px; }
 .friend-requests-page .friend-request-actions button { padding: 8px 11px; font-size: 10px; }
 .profile-page { overflow-y: auto; }
