@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1").strip()
-DB_NAME = os.environ.get("DB_NAME", "chat_app").strip()
+DB_NAME = os.environ.get("DB_NAME", "bob").strip()
 
 
 def uses_mysql():
