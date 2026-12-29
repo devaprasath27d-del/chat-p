@@ -56,7 +56,9 @@ const Crosshair = ({
     hideCursor
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     wakeRef.current?.();

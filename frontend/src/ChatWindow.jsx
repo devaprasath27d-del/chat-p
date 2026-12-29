@@ -253,16 +253,6 @@ export default function ChatWindow({
     composerRef.current?.focus();
   };
 
-  const suggestions = !draft.trim() && !draftAttachments.length
-    ? messages.length === 0
-      ? ['Say hello 👋', 'How is your day going?', 'Good conversations start here']
-      : messages.at(-1)?.sender !== currentUser
-        ? messages.at(-1)?.text.includes('?')
-          ? ['Yes', 'Not yet', 'I will check']
-          : ['Thanks for sharing', 'Sounds good', 'Tell me more']
-        : []
-    : [];
-
   if (!conversation) {
     return <main className="chat-empty-pane"><span>Choose a conversation to begin.</span></main>;
   }

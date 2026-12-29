@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -17,17 +18,15 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 DB_HOST = os.environ.get("DB_HOST", "").strip()
 DB_NAME = os.environ.get("DB_NAME", "chat_app").strip()
+SQLITE_PATH = Path(__file__).with_name("chat.db")
+_database_backend = None
 
 
 def uses_mysql():
-    return True
+    return _database_backend == "mysql"
 
 
-def get_db_connection():
-    if mysql is None:
-        raise RuntimeError("Install mysql-connector-python to use MySQL")
-    if not DB_HOST:
-        raise RuntimeError("Set DB_HOST to your MySQL server address")
+def _connect_mysql():
     config = {
         "host": DB_HOST,
         "port": int(os.environ.get("DB_PORT", 3306)),
@@ -42,6 +41,31 @@ def get_db_connection():
         config["ssl_verify_cert"] = True
         config["ssl_verify_identity"] = True
     return mysql.connect(**config)
+
+
+def get_db_connection():
+    global _database_backend
+    if _database_backend is None:
+        if mysql is not None and DB_HOST:
+            try:
+                connection = _connect_mysql()
+            except Exception:
+                _database_backend = "sqlite"
+            else:
+                _database_backend = "mysql"
+                return connection
+        else:
+            _database_backend = "sqlite"
+
+    if _database_backend == "mysql":
+        return _connect_mysql()
+
+    if _database_backend == "sqlite":
+        connection = sqlite3.connect(SQLITE_PATH, timeout=10, check_same_thread=False)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    raise RuntimeError("No supported database backend is available")
 
 
 def _cursor(connection):

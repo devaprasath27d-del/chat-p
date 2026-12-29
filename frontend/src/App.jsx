@@ -15,21 +15,6 @@ import GroupsPage from './GroupsPage';
 
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-function avatarText(value) {
-  return (value || '#').slice(0, 1).toUpperCase();
-}
-
-function formatLastSeen(value) {
-  if (!value) return 'Offline';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Offline';
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-  if (minutes < 1) return 'Last seen just now';
-  if (minutes < 60) return `Last seen ${minutes}m ago`;
-  if (minutes < 1440) return `Last seen ${Math.floor(minutes / 60)}h ago`;
-  return `Last seen ${date.toLocaleDateString()}`;
-}
-
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -64,7 +49,7 @@ function encodeAttachment(file) {
 }
 
 
-function CallOverlay({ call, onAccept, onEnd }) {
+function CallOverlay({ call, onAccept, onEnd, onToggleMute, onToggleCamera, onSwitchCamera }) {
   const localVideo = useRef(null);
   const remoteVideo = useRef(null);
   const remoteAudio = useRef(null);
@@ -74,15 +59,44 @@ function CallOverlay({ call, onAccept, onEnd }) {
     if (remoteAudio.current && call?.remoteStream) remoteAudio.current.srcObject = call.remoteStream;
   }, [call]);
   if (!call) return null;
+  const isRinging = call.status === 'ringing';
   return (
-    <div className="call-overlay" role="dialog" aria-label={`${call.mode === 'video' ? 'Video' : 'Voice'} call with ${call.peer}`}>
-      <div className="call-card">
-        <strong>{call.status === 'ringing' ? `${call.peer} is calling` : `${call.mode === 'video' ? 'Video' : 'Voice'} call · ${call.peer}`}</strong>
-        {call.status === 'ringing' && <p>Incoming {call.mode} call</p>}
-        <audio autoPlay ref={remoteAudio} />
-        {call.mode === 'video' && <div className="call-videos"><video autoPlay playsInline ref={remoteVideo} /><video autoPlay muted playsInline ref={localVideo} /></div>}
-        {call.status === 'ringing' && <button onClick={onAccept} type="button">Answer</button>}
-        <button className="call-end" onClick={onEnd} type="button">{call.status === 'ringing' ? 'Decline' : 'End call'}</button>
+    <div className="call-overlay" role="dialog" aria-modal="true" aria-label={`${call.mode === 'video' ? 'Video' : 'Voice'} call with ${call.peer}`}>
+      <div className={`call-card ${call.mode === 'video' ? 'video-call-card' : 'voice-call-card'}`}>
+        <div className="call-heading">
+          <strong>{isRinging ? `${call.peer} is calling` : `${call.mode === 'video' ? 'Video' : 'Voice'} call · ${call.peer}`}</strong>
+          {isRinging && <p>Incoming {call.mode} call</p>}
+        </div>
+        <audio autoPlay hidden aria-hidden="true" ref={remoteAudio} />
+        {call.mode === 'video' && (
+          <div className="call-videos">
+            <video autoPlay playsInline ref={remoteVideo} aria-label={`${call.peer}'s video`} />
+            <video autoPlay muted playsInline ref={localVideo} aria-label="Your camera preview" />
+          </div>
+        )}
+        <div className="call-controls">
+          {isRinging ? (
+            <>
+              <button className="call-control call-answer" onClick={onAccept} type="button">Answer</button>
+              <button className="call-control call-end" onClick={onEnd} type="button">Decline</button>
+            </>
+          ) : (
+            <>
+              <button className={`call-control ${call.muted ? 'is-off' : ''}`} onClick={onToggleMute} aria-pressed={Boolean(call.muted)} type="button">
+                {call.muted ? 'Unmute' : 'Mute'}
+              </button>
+              {call.mode === 'video' && (
+                <>
+                  <button className={`call-control ${call.cameraEnabled === false ? 'is-off' : ''}`} onClick={onToggleCamera} aria-pressed={call.cameraEnabled !== false} type="button">
+                    {call.cameraEnabled === false ? 'Turn camera on' : 'Turn camera off'}
+                  </button>
+                  <button className="call-control" onClick={onSwitchCamera} type="button">Flip camera</button>
+                </>
+              )}
+              <button className="call-control call-end" onClick={onEnd} type="button">End call</button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -169,7 +183,17 @@ function App() {
     try {
       const localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' });
       const peer = activeConversation.username || activeConversation.name;
-      const nextCall = { room: activeConversation.room, peer, mode, status: 'calling', localStream, remoteStream: null };
+      const nextCall = {
+        room: activeConversation.room,
+        peer,
+        mode,
+        status: 'calling',
+        localStream,
+        remoteStream: null,
+        muted: false,
+        cameraEnabled: true,
+        cameraFacingMode: 'user',
+      };
       callRef.current = nextCall;
       setCall(nextCall);
       const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
@@ -201,6 +225,9 @@ function App() {
       const localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: current.mode === 'video' });
       current.localStream = localStream;
       current.status = 'connecting';
+      current.muted = false;
+      current.cameraEnabled = true;
+      current.cameraFacingMode = 'user';
       setCall({ ...current });
       const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       peerConnectionRef.current = pc;
@@ -224,6 +251,72 @@ function App() {
       stopCall();
     }
   }, [stopCall]);
+
+  const toggleCallMute = useCallback(() => {
+    const current = callRef.current;
+    const audioTracks = current?.localStream?.getAudioTracks() || [];
+    if (!audioTracks.length) return;
+    const muted = !current.muted;
+    audioTracks.forEach((track) => { track.enabled = !muted; });
+    const updatedCall = { ...current, muted };
+    callRef.current = updatedCall;
+    setCall(updatedCall);
+  }, []);
+
+  const toggleCallCamera = useCallback(() => {
+    const current = callRef.current;
+    const videoTracks = current?.localStream?.getVideoTracks() || [];
+    if (current?.mode !== 'video' || !videoTracks.length) return;
+    const cameraEnabled = current.cameraEnabled === false;
+    videoTracks.forEach((track) => { track.enabled = cameraEnabled; });
+    const updatedCall = { ...current, cameraEnabled };
+    callRef.current = updatedCall;
+    setCall(updatedCall);
+  }, []);
+
+  const switchCallCamera = useCallback(async () => {
+    const current = callRef.current;
+    const currentTrack = current?.localStream?.getVideoTracks()[0];
+    if (current?.mode !== 'video' || !currentTrack) return;
+
+    let nextStream;
+    let nextTrack;
+    try {
+      const facingMode = current.cameraFacingMode === 'environment' ? 'user' : 'environment';
+      nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode } },
+        audio: false,
+      });
+      nextTrack = nextStream.getVideoTracks()[0];
+      if (!nextTrack) throw new Error('No camera track was returned');
+      if (callRef.current !== current) {
+        nextStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const videoSender = peerConnectionRef.current?.getSenders().find((sender) => sender.track?.kind === 'video');
+      if (!videoSender) throw new Error('The call video track is unavailable');
+      await videoSender.replaceTrack(nextTrack);
+      if (callRef.current !== current) {
+        nextStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      nextTrack.enabled = current.cameraEnabled !== false;
+      current.localStream.removeTrack(currentTrack);
+      current.localStream.addTrack(nextTrack);
+      currentTrack.stop();
+      nextStream.getTracks().filter((track) => track !== nextTrack).forEach((track) => track.stop());
+      const updatedCall = { ...current, cameraFacingMode: facingMode };
+      callRef.current = updatedCall;
+      setCall(updatedCall);
+    } catch (cameraError) {
+      if (nextTrack && !current.localStream?.getTracks().includes(nextTrack)) nextTrack.stop();
+      setError(cameraError.name === 'NotAllowedError'
+        ? 'Allow camera access to switch cameras.'
+        : 'Could not switch cameras on this device.');
+    }
+  }, []);
 
   const hydrateMessage = useCallback(async (message) => {
     if (!message.attachments?.length) return message;
@@ -1180,7 +1273,14 @@ function App() {
           />
         )}
       </div>
-      <CallOverlay call={call} onAccept={acceptCall} onEnd={() => stopCall()} />
+      <CallOverlay
+        call={call}
+        onAccept={acceptCall}
+        onEnd={() => stopCall()}
+        onToggleMute={toggleCallMute}
+        onToggleCamera={toggleCallCamera}
+        onSwitchCamera={switchCallCamera}
+      />
       {error && (
         <div className="app-toast" role="alert">
           <span>{error}</span>
@@ -1204,10 +1304,6 @@ function App() {
   );
 }
   
-
-
-
-
 
 
 
