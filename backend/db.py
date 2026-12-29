@@ -1,85 +1,55 @@
 import os
-import sqlite3
+import mysql.connector
+
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone 
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
-try:
-    import mysql.connector
-except ImportError:
-    mysql = None
-else:
-    mysql = mysql.connector
-
-
-load_dotenv(Path(__file__).with_name(".env"))
-
-DB_HOST = os.environ.get("DB_HOST", "").strip()
+DB_HOST = os.environ.get("DB_HOST", "127.0.0.1").strip()
 DB_NAME = os.environ.get("DB_NAME", "chat_app").strip()
-SQLITE_PATH = Path(__file__).with_name("chat.db")
-_database_backend = None
 
 
 def uses_mysql():
-    return _database_backend == "mysql"
+    return True
 
 
 def _connect_mysql():
+    if not DB_HOST:
+        raise RuntimeError("Set DB_HOST to your MySQL server address")
+
     config = {
         "host": DB_HOST,
         "port": int(os.environ.get("DB_PORT", 3306)),
-        "user": os.environ.get("DB_USER", "root"),
+        "user": os.environ.get("DB_USER", "root").strip(),
         "password": os.environ.get("DB_PASSWORD", "1234"),
         "database": DB_NAME,
         "connection_timeout": 10,
     }
-    ssl_ca = os.environ.get("DB_SSL_CA")
+    ssl_ca = os.environ.get("DB_SSL_CA", "").strip()
     if ssl_ca:
         config["ssl_ca"] = ssl_ca
         config["ssl_verify_cert"] = True
         config["ssl_verify_identity"] = True
-    return mysql.connect(**config)
+
+    return mysql.connector.connect(**config)
 
 
 def get_db_connection():
-    global _database_backend
-    if _database_backend is None:
-        if mysql is not None and DB_HOST:
-            try:
-                connection = _connect_mysql()
-            except Exception:
-                _database_backend = "sqlite"
-            else:
-                _database_backend = "mysql"
-                return connection
-        else:
-            _database_backend = "sqlite"
-
-    if _database_backend == "mysql":
-        return _connect_mysql()
-
-    if _database_backend == "sqlite":
-        connection = sqlite3.connect(SQLITE_PATH, timeout=10, check_same_thread=False)
-        connection.row_factory = sqlite3.Row
-        return connection
-
-    raise RuntimeError("No supported database backend is available")
+    return _connect_mysql()
 
 
 def _cursor(connection):
-    return connection.cursor(dictionary=True) if uses_mysql() else connection.cursor()
+    return connection.cursor(dictionary=True)
 
 
 def _execute(cursor, query, params=()):
-    if uses_mysql():
-        query = query.replace("?", "%s")
-    cursor.execute(query, params)
+    cursor.execute(query.replace("?", "%s"), params)
 
 
 def _row_dict(row):
@@ -88,28 +58,18 @@ def _row_dict(row):
 
 def _columns(connection, table):
     cursor = _cursor(connection)
-    if uses_mysql():
-        cursor.execute(f"SHOW COLUMNS FROM `{table}`")
-        columns = {row["Field"] for row in cursor.fetchall()}
-    else:
-        cursor.execute(f"PRAGMA table_info({table})")
-        columns = {row["name"] for row in cursor.fetchall()}
+    cursor.execute(f"SHOW COLUMNS FROM `{table}`")
+    columns = {row["Field"] for row in cursor.fetchall()}
     cursor.close()
     return columns
 
 
 def _indexes(connection, table):
     cursor = _cursor(connection)
-    if uses_mysql():
-        cursor.execute(f"SHOW INDEX FROM `{table}`")
-        indexes = {row["Key_name"] for row in cursor.fetchall()}
-    else:
-        cursor.execute(f"PRAGMA index_list({table})")
-        indexes = {row["name"] for row in cursor.fetchall()}
+    cursor.execute(f"SHOW INDEX FROM `{table}`")
+    indexes = {row["Key_name"] for row in cursor.fetchall()}
     cursor.close()
     return indexes
-
-
 def init_db():
     connection = get_db_connection()
     cursor = _cursor(connection)
@@ -324,8 +284,9 @@ def create_user(username, password):
         return True
     except Exception as error:
         connection.rollback()
-        if mysql is not None and isinstance(error, mysql.IntegrityError):
+        if isinstance(error, mysql.connector.IntegrityError):
             return False
+
         raise
     finally:
         cursor.close()
