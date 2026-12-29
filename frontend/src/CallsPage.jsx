@@ -15,11 +15,12 @@ function formatDuration(seconds) {
   return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
 }
 
-export default function CallsPage({ friends, history, onStartCall }) {
+export default function CallsPage({ friends, history, onStartCall, onBack }) {
   return (
     <main className="profile-page calls-page">
       <header className="profile-header">
-        <div><p className="eyebrow"></p><h1>Calls</h1><p className="calls-intro"></p></div>
+        <button aria-label="Back to chats" className="profile-back calls-back" onClick={onBack} type="button">‹</button>
+        <div><p className="eyebrow">STAY IN TOUCH</p><h1>Calls</h1><p className="calls-intro">Call a friend or revisit a recent conversation.</p></div>
       </header>
       <div className="profile-content calls-content">
         <section className="friend-request-history calls-friends">

@@ -364,24 +364,6 @@ function App() {
     localStorage.setItem('reishi-theme', theme);
   }, [theme]);
 
-  useEffect(() => {
-    if (!token) return undefined;
-    let active = true;
-    const loadProfile = async () => {
-      try {
-        const data = await apiRequest('/api/profile', token);
-        if (!active) return;
-        setProfile(data);
-      } catch (loadError) {
-        if (active) setError(loadError.message);
-      } finally {
-        if (active) setProfileLoading(false);
-      }
-    };
-    loadProfile();
-    return () => { active = false; };
-  }, [token]);
-
   useEffect(() => () => {
     if (copyNoticeTimeoutRef.current) clearTimeout(copyNoticeTimeoutRef.current);
   }, []);
@@ -491,6 +473,26 @@ function App() {
     attachmentObjectUrlsRef.current.clear();
     attachmentUrlCacheRef.current.clear();
   }, [activeRoom, stopTyping]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    const loadProfile = async () => {
+      try {
+        const data = await apiRequest('/api/profile', token);
+        if (!active) return;
+        setProfile(data);
+      } catch (loadError) {
+        if (!active) return;
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+      } finally {
+        if (active) setProfileLoading(false);
+      }
+    };
+    loadProfile();
+    return () => { active = false; };
+  }, [logout, token]);
 
   useEffect(() => {
     if (!token || !contactProfileUsername) return undefined;
@@ -1270,7 +1272,7 @@ function App() {
             users={directoryUsers}
           />
         ) : callsOpen ? (
-          <CallsPage friends={conversations.filter((item) => item.kind === 'direct')} history={callHistory} onStartCall={handleStartCallForFriend} />
+          <CallsPage friends={conversations.filter((item) => item.kind === 'direct')} history={callHistory} onBack={handleOpenChats} onStartCall={handleStartCallForFriend} />
         ) : groupsOpen ? (
           <GroupsPage
             conversations={conversations}
