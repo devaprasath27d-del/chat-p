@@ -46,6 +46,7 @@ from db import (
     touch_user,
     unpin_message,
     update_user_profile,
+    vault_start_allowed,
     verify_user,
 )
 
@@ -547,6 +548,8 @@ def on_send_message(data):
         return {"error": "Messages must be between 1 and 4000 characters"}
     if vault and text and not text.startswith("vault1:"):
         return {"error": "Vault messages must be encrypted in the browser"}
+    if vault and not vault_start_allowed(room):
+        return {"error": "This chat has messages that are not encrypted. The Private Vault can only start in a chat with no earlier messages"}
     if reply_to_id is not None and (
         isinstance(reply_to_id, bool)
         or not isinstance(reply_to_id, int)
