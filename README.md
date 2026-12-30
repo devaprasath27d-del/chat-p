@@ -83,3 +83,25 @@ Desktop build credentials (GitHub repository settings > Secrets and variables > 
 
 The workflow builds unsigned installers when you do not add signing secrets. On macOS, users must right-click the app and choose Open the first time.
 
+Download and install the desktop app
+
+1. Sign in to GitHub and open the latest "Desktop builds" run in the Actions tab.
+2. Download the Linux, macOS, and Windows artifacts. Each artifact is a zip file with the installers inside.
+3. Or use the GitHub command line:
+
+```bash
+gh run download <run-id> -R devaprasath27d-del/chat-p
+```
+
+Install the files:
+
+- Windows: run `Reishi_*_x64-setup.exe`. If SmartScreen warns, click More info, then Run anyway.
+- macOS: open the `.dmg` and drag Reishi to Applications. Right-click Reishi and choose Open the first time.
+- Linux: run `chmod +x Reishi_*.AppImage` and then `./Reishi_*.AppImage`. Or run `sudo apt install ./Reishi_*.deb`.
+
+Connect the app to the backend:
+
+- The desktop app uses `http://127.0.0.1:5000` by default. Run `./dev.sh` on the same computer to start the backend there.
+- For a backend on another computer, start it with `HOST=0.0.0.0 PORT=5000`. Set the GitHub variable `VITE_API_URL` to that backend address, then run the workflow again. The address is fixed at build time.
+- If you set `CORS_ALLOWED_ORIGINS`, add `tauri://localhost` and `http://tauri.localhost`.
+
