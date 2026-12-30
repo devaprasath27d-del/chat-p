@@ -89,7 +89,8 @@ def init_db():
                 text TEXT NOT NULL,
                 timestamp VARCHAR(50) NOT NULL,
                 status VARCHAR(16) NOT NULL DEFAULT 'sent',
-                reply_to_id BIGINT NULL
+                reply_to_id BIGINT NULL,
+                is_vault TINYINT(1) NOT NULL DEFAULT 0
             )""",
             """CREATE TABLE IF NOT EXISTS direct_conversations (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -166,7 +167,8 @@ def init_db():
                 text TEXT NOT NULL,
                 timestamp TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'sent',
-                reply_to_id INTEGER
+                reply_to_id INTEGER,
+                is_vault INTEGER NOT NULL DEFAULT 0
             )""",
             """CREATE TABLE IF NOT EXISTS direct_conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -241,6 +243,7 @@ def init_db():
         "messages": {
             "status": "VARCHAR(16) NOT NULL DEFAULT 'sent'" if uses_mysql() else "TEXT NOT NULL DEFAULT 'sent'",
             "reply_to_id": "BIGINT NULL" if uses_mysql() else "INTEGER",
+            "is_vault": "TINYINT(1) NOT NULL DEFAULT 0" if uses_mysql() else "INTEGER NOT NULL DEFAULT 0",
         },
     }
     cursor = _cursor(connection)
@@ -692,10 +695,12 @@ def fetch_message_reference(message_id, room):
     cursor = _cursor(connection)
     _execute(
         cursor,
-        "SELECT id AS message_id, sender, text FROM messages WHERE id = ? AND room = ?",
+        "SELECT id AS message_id, sender, text, is_vault AS encrypted FROM messages WHERE id = ? AND room = ?",
         (message_id, room),
     )
     message = _row_dict(cursor.fetchone())
+    if message:
+        message["encrypted"] = bool(message.get("encrypted"))
     cursor.close()
     connection.close()
     return message
@@ -706,12 +711,14 @@ def get_pinned_message(room):
     cursor = _cursor(connection)
     _execute(
         cursor,
-        "SELECT p.room, p.message_id, p.pinned_by, p.pinned_at, m.sender, m.text "
+        "SELECT p.room, p.message_id, p.pinned_by, p.pinned_at, m.sender, m.text, m.is_vault AS encrypted "
         "FROM pinned_messages p JOIN messages m ON m.id = p.message_id "
         "WHERE p.room = ? AND m.room = ?",
         (room, room),
     )
     pinned = _row_dict(cursor.fetchone())
+    if pinned:
+        pinned["encrypted"] = bool(pinned.get("encrypted"))
     cursor.close()
     connection.close()
     return pinned
@@ -754,15 +761,15 @@ def unpin_message(room):
     return removed
 
 
-def save_message(room, sender, text, timestamp, reply_to_id=None, recipients=(), attachments=()):
+def save_message(room, sender, text, timestamp, reply_to_id=None, recipients=(), attachments=(), vault=False):
     connection = get_db_connection()
     cursor = _cursor(connection)
     try:
         _execute(
             cursor,
-            "INSERT INTO messages (room, sender, text, timestamp, status, reply_to_id) "
-            "VALUES (?, ?, ?, ?, 'sent', ?)",
-            (room, sender, text, timestamp, reply_to_id),
+            "INSERT INTO messages (room, sender, text, timestamp, status, reply_to_id, is_vault) "
+            "VALUES (?, ?, ?, ?, 'sent', ?, ?)",
+            (room, sender, text, timestamp, reply_to_id, 1 if vault else 0),
         )
         message_id = cursor.lastrowid
         for recipient in set(recipients) - {sender}:
@@ -802,12 +809,16 @@ def fetch_messages(room, username):
     _execute(
         cursor,
         "SELECT m.id AS message_id, m.room, m.sender, m.text, m.timestamp, m.status, "
-        "m.reply_to_id, q.sender AS reply_sender, q.text AS reply_text "
+        "m.is_vault AS encrypted, m.reply_to_id, q.sender AS reply_sender, q.text AS reply_text, "
+        "q.is_vault AS reply_encrypted "
         "FROM messages m LEFT JOIN messages q ON q.id = m.reply_to_id "
         "WHERE m.room = ? ORDER BY m.id DESC LIMIT 500",
         (room,),
     )
     messages = [_row_dict(row) for row in cursor.fetchall()][::-1]
+    for message in messages:
+        message["encrypted"] = bool(message.get("encrypted"))
+        message["reply_encrypted"] = bool(message.get("reply_encrypted"))
     if messages:
         ids = [message["message_id"] for message in messages]
         placeholders = ",".join("?" for _ in ids)
@@ -1065,7 +1076,7 @@ def get_conversations(username, default_rooms):
     cursor = _cursor(connection)
     _execute(
         cursor,
-        "SELECT room, id AS message_id, sender, text AS last_message, timestamp "
+        "SELECT room, id AS message_id, sender, text AS last_message, timestamp, is_vault AS last_encrypted "
         "FROM messages WHERE id IN (SELECT MAX(id) FROM messages GROUP BY room)",
     )
     activity = {row["room"]: _row_dict(row) for row in cursor.fetchall()}
@@ -1105,6 +1116,7 @@ def get_conversations(username, default_rooms):
             "last_sender": last.get("sender", ""),
             "timestamp": last.get("timestamp", ""),
             "last_message_id": last.get("message_id", 0),
+            "last_encrypted": bool(last.get("last_encrypted")),
             "unread_count": unread.get(room, 0),
         })
 
@@ -1121,6 +1133,7 @@ def get_conversations(username, default_rooms):
             "last_sender": last.get("sender", ""),
             "timestamp": last.get("timestamp", ""),
             "last_message_id": last.get("message_id", 0),
+            "last_encrypted": bool(last.get("last_encrypted")),
             "unread_count": unread.get(room, 0),
             "last_seen": row["last_seen"],
         })

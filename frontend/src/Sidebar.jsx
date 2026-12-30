@@ -90,9 +90,12 @@ export default function Sidebar({
         {visibleConversations.map((conversation) => {
           const direct = conversation.kind === 'direct';
           const title = conversation.name || conversation.room;
-          const preview = conversation.last_message
-            ? `${conversation.last_sender === currentUser ? 'You: ' : ''}${conversation.last_message}`
-            : direct ? 'Start a conversation' : 'No messages yet';
+          const ownPrefix = conversation.last_sender === currentUser ? 'You: ' : '';
+          const preview = conversation.preview_locked
+            ? `${ownPrefix}🔒 Encrypted message`
+            : conversation.last_message
+              ? `${ownPrefix}${conversation.last_message}`
+              : direct ? 'Start a conversation' : 'No messages yet';
           return (
             <button
               aria-current={activeRoom === conversation.room ? 'page' : undefined}
