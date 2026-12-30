@@ -41,17 +41,14 @@ export default function MessageBubble({
           {message.reply_to_id != null && (
             <button className="quoted-message" onClick={() => onJumpToReply(message.reply_to_id)} type="button">
               <strong>{message.reply_sender || 'Message'}</strong>
-              <span>{message.reply_locked ? '🔒 Encrypted message' : (message.reply_text || 'Original message')}</span>
+              <span>{message.reply_text || 'Original message'}</span>
             </button>
           )}
           {!isOwn && groupStart && <strong className="message-sender">{message.sender}</strong>}
-          {message.locked && <p className="vault-locked-copy">🔒 Encrypted message. Unlock the Private Vault to read it.</p>}
-          {!message.locked && message.text && <p>{message.text}</p>}
+          {message.text && <p>{message.text}</p>}
           {message.attachments?.map((attachment) => (
             <div className="message-attachment" key={attachment.attachment_id}>
-              {attachment.locked ? (
-                <span className="message-file-link vault-locked-attachment">🔒 {attachment.filename} · encrypted</span>
-              ) : attachment.mime_type.startsWith('image/') && attachment.preview_url ? (
+              {attachment.mime_type.startsWith('image/') && attachment.preview_url ? (
                 <a href={attachment.preview_url} target="_blank" rel="noreferrer">
                   <img alt={attachment.filename} src={attachment.preview_url} />
                 </a>

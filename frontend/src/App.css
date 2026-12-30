@@ -1048,6 +1048,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   .conversation-drawer { position: fixed; inset: 0 0 0 auto; z-index: 20; width: min(340px, 90vw); box-shadow: -18px 0 50px rgba(30, 44, 63, 0.16); }
 }
 
+<<<<<<< HEAD
 .vault-toggle { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--accent); background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .vault-toggle:hover { background: var(--surface-active); }
 .vault-toggle.active { color: #fff; background: var(--accent); border-color: var(--accent); }
@@ -1075,6 +1076,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   .vault-panel { padding-inline: 10px; }
 }
 
+=======
+>>>>>>> parent of bf61bec (Add end-to-end encrypted Private Vault chat)
 
 
 
