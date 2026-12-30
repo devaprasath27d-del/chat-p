@@ -21,10 +21,13 @@ import {
   encryptBytes,
   encryptText,
   getVaultKey,
+  isVaultPayload,
   removeVaultKey,
+  saveVaultKey,
 } from './vault';
 
-const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const DESKTOP_DEFAULT_API_URL = window.__TAURI_INTERNALS__ ? 'http://127.0.0.1:5000' : '';
+const BACKEND_URL = (import.meta.env.VITE_API_URL || DESKTOP_DEFAULT_API_URL).replace(/\/+$/, '');
 
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
@@ -586,6 +589,37 @@ function App() {
     try {
       const key = await deriveVaultKey(room, phrase);
       if (roomRef.current !== room) return false;
+      let rawMessages = [];
+      try {
+        rawMessages = await apiRequest(`/api/messages/${encodeURIComponent(room)}`, token);
+      } catch (loadError) {
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+        return false;
+      }
+      const encryptedMessages = rawMessages.filter((item) => item.encrypted);
+      const textSample = encryptedMessages.find((item) => isVaultPayload(item.text));
+      const attachmentSample = encryptedMessages
+        .flatMap((item) => item.attachments || [])
+        .find((attachment) => attachment && attachment.url);
+      if (textSample || attachmentSample) {
+        try {
+          if (textSample) {
+            await decryptText(key, textSample.text);
+          } else {
+            const response = await fetch(`${BACKEND_URL}${attachmentSample.url}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!response.ok) throw new Error('Could not read the encrypted attachment');
+            await decryptBytes(key, new Uint8Array(await response.arrayBuffer()));
+          }
+        } catch {
+          setError('That passphrase cannot unlock this conversation.');
+          return false;
+        }
+      }
+      if (roomRef.current !== room) return false;
+      await saveVaultKey(room, key);
       vaultKeyRef.current = key;
       vaultRoomRef.current = room;
       setVaultKey(key);
@@ -605,7 +639,7 @@ function App() {
       setError('The Private Vault could not be unlocked in this browser.');
       return false;
     }
-  }, [decryptRoomPinned, refreshConversations, reloadRoomMessages, token]);
+  }, [decryptRoomPinned, logout, refreshConversations, reloadRoomMessages, token]);
 
   const handleLockVault = useCallback(async () => {
     const room = roomRef.current;

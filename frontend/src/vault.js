@@ -71,15 +71,17 @@ export async function deriveVaultKey(room, passphrase) {
   const encoder = new TextEncoder();
   const salt = await subtle.digest('SHA-256', encoder.encode(`reishi-vault:${room}`));
   const material = await subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
-  const key = await subtle.deriveKey(
+  return subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' },
     material,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
+}
+
+export async function saveVaultKey(room, key) {
   await runStore('readwrite', (store) => store.put(key, room));
-  return key;
 }
 
 export async function encryptText(key, text) {
