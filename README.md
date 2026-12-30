@@ -56,3 +56,30 @@ npm install
 npm run dev
 Use code with caution.
 
+Desktop app (Windows, macOS, Linux)
+
+The `frontend/src-tauri` folder wraps the same React app as a native desktop window with Tauri 2. The window loads the app, and the app talks to the Flask backend. By default a desktop build uses `http://127.0.0.1:5000` as the backend address. Set `VITE_API_URL` to use another backend address. The backend allows cross-origin requests by default. To limit them, set `CORS_ALLOWED_ORIGINS` in `backend/.env` (for example `tauri://localhost,http://tauri.localhost`).
+
+Build on your computer (needs Rust, Node.js, and the Tauri system packages for your OS):
+
+```bash
+cd frontend
+npm install
+npm run tauri build
+```
+
+The installers are in `frontend/src-tauri/target/release/bundle/`.
+
+Build for all systems on GitHub:
+
+1. Open the Actions tab on GitHub and run the "Desktop builds" workflow. It builds a Linux `.deb` and `.AppImage`, a macOS universal `.dmg`, and a Windows `.exe` installer. Download them from the workflow run artifacts.
+2. To publish a draft release with all installers, push a version tag, for example `git tag v0.1.0 && git push origin v0.1.0`.
+
+Desktop build credentials (GitHub repository settings > Secrets and variables > Actions):
+
+- `VITE_API_URL` (variable or secret): backend base URL for the desktop app, for example `https://chat.example.com`.
+- `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` (secrets): optional. Sign and notarize the macOS app.
+- `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (secrets): optional. Sign Tauri updates.
+
+The workflow builds unsigned installers when you do not add signing secrets. On macOS, users must right-click the app and choose Open the first time.
+

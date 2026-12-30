@@ -26,7 +26,8 @@ import {
   saveVaultKey,
 } from './vault';
 
-const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const DESKTOP_DEFAULT_API_URL = window.__TAURI_INTERNALS__ ? 'http://127.0.0.1:5000' : '';
+const BACKEND_URL = (import.meta.env.VITE_API_URL || DESKTOP_DEFAULT_API_URL).replace(/\/+$/, '');
 
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
