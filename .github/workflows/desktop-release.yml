@@ -92,7 +92,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reishi-${{ matrix.name }}-${{ github.sha }}
-          if-no-files-found: warning
+          if-no-files-found: warn
           path: |
             frontend/src-tauri/target/release/bundle/**
             frontend/src-tauri/target/universal-apple-darwin/release/bundle/**
