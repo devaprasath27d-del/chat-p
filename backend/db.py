@@ -1,9 +1,7 @@
 import os
 import mysql.connector
-
 from pathlib import Path
 from datetime import datetime, timezone 
-
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from pathlib import Path
@@ -14,10 +12,8 @@ load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1").strip()
 DB_NAME = os.environ.get("DB_NAME", "chat_app").strip()
 
-
 def uses_mysql():
     return True
-
 
 def _connect_mysql():
     if not DB_HOST:
