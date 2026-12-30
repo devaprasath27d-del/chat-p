@@ -29,6 +29,8 @@ def _connect_mysql():
         "user": os.environ.get("DB_USER", "root").strip(),
         "password": os.environ.get("DB_PASSWORD", "1234"),
         "database": DB_NAME,
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_unicode_ci",
         "connection_timeout": 10,
     }
     ssl_ca = os.environ.get("DB_SSL_CA", "").strip()

@@ -16,6 +16,17 @@ Tech Stack
 
 Getting Started
 
+Quick start (Linux x86_64)
+
+Run one command from the repo root:
+
+```bash
+./dev.sh
+```
+
+On the first run, it downloads a private MariaDB server into `.local/`, creates the database, installs the Python packages, writes `backend/.env` with local settings, and starts the backend on port 5000 and the frontend on port 3000. Open http://localhost:3000. Press Ctrl+C to stop the backend and frontend. The first run needs internet access. To start only the database later, run `./dev.sh` again; it reuses the data in `.local/`.
+
+Manual setup (any system with your own MySQL server)
 
 1. Configure MySQL
 
