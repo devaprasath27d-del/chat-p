@@ -47,8 +47,15 @@ export default function ChatWindow({
   onToggleInfo,
   onViewProfile,
   onStartCall,
+  vaultEnabled,
+  onEnableVault,
+  onLockVault,
 }) {
   const [draft, setDraft] = useState('');
+  const [vaultPanelOpen, setVaultPanelOpen] = useState(false);
+  const [vaultPassphrase, setVaultPassphrase] = useState('');
+  const [vaultError, setVaultError] = useState('');
+  const [vaultBusy, setVaultBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [pinCollapsed, setPinCollapsed] = useState(false);
@@ -253,6 +260,38 @@ export default function ChatWindow({
     composerRef.current?.focus();
   };
 
+  const submitVault = async (event) => {
+    event.preventDefault();
+    if (vaultBusy) return;
+    if (vaultPassphrase.trim().length < 8) {
+      setVaultError('Use at least 8 characters.');
+      return;
+    }
+    setVaultBusy(true);
+    setVaultError('');
+    try {
+      const enabled = await onEnableVault(vaultPassphrase);
+      if (enabled) setVaultPassphrase('');
+      else setVaultError('The vault could not be unlocked.');
+    } catch {
+      setVaultError('The vault could not be unlocked in this browser.');
+    } finally {
+      setVaultBusy(false);
+    }
+  };
+
+  const lockVault = async () => {
+    if (vaultBusy) return;
+    setVaultBusy(true);
+    try {
+      await onLockVault();
+      setVaultPassphrase('');
+      setVaultError('');
+    } finally {
+      setVaultBusy(false);
+    }
+  };
+
   if (!conversation) {
     return <main className="chat-empty-pane"><span>Choose a conversation to begin.</span></main>;
   }
@@ -336,6 +375,17 @@ export default function ChatWindow({
         <div className={`connection-state ${connectionState}`}>
           <span />{connectionState === 'connected' ? 'Connected' : connectionState === 'connecting' ? 'Connecting' : 'Offline'}
         </div>
+        <button
+          aria-expanded={vaultPanelOpen}
+          aria-pressed={Boolean(vaultEnabled)}
+          aria-label={vaultEnabled ? 'Private Vault is on' : 'Open Private Vault'}
+          className={`vault-toggle${vaultEnabled ? ' active' : ''}`}
+          onClick={() => setVaultPanelOpen((open) => !open)}
+          title="Private Vault"
+          type="button"
+        >
+          {vaultEnabled ? '🔒 Vault on' : '🔓 Vault'}
+        </button>
         {conversation.kind === 'direct' && (
           <div className="call-actions" aria-label={`Call ${conversation.name}`}>
             <button aria-label={`Start voice call with ${conversation.name}`} onClick={() => onStartCall('audio')} title="Voice call" type="button">☎</button>
@@ -343,6 +393,42 @@ export default function ChatWindow({
           </div>
         )}
               </header>
+
+      {vaultPanelOpen && (
+        <section className="vault-panel" aria-label="Private Vault">
+          {vaultEnabled ? (
+            <>
+              <div className="vault-panel-copy">
+                <strong>Private Vault is on</strong>
+                <p>New messages and attachments are encrypted in this browser. The server stores only ciphertext. The key is saved in this browser, for this conversation only.</p>
+              </div>
+              <button className="vault-action" disabled={vaultBusy} onClick={lockVault} type="button">
+                {vaultBusy ? 'Locking…' : 'Lock vault'}
+              </button>
+            </>
+          ) : (
+            <form className="vault-panel-form" onSubmit={submitVault}>
+              <div className="vault-panel-copy">
+                <strong>Turn on the Private Vault</strong>
+                <p>Set a passphrase for this conversation and share it with the other person yourself. Reishi cannot read it or recover it. If they already set a vault, enter the same passphrase to unlock it.</p>
+              </div>
+              <input
+                aria-label="Vault passphrase"
+                autoComplete="off"
+                className="vault-passphrase"
+                onChange={(event) => { setVaultPassphrase(event.target.value); setVaultError(''); }}
+                placeholder="Vault passphrase (8+ characters)"
+                type="password"
+                value={vaultPassphrase}
+              />
+              <button className="vault-action" disabled={vaultBusy || vaultPassphrase.trim().length < 8} type="submit">
+                {vaultBusy ? 'Opening…' : 'Unlock vault'}
+              </button>
+              {vaultError && <p className="vault-error" role="alert">{vaultError}</p>}
+            </form>
+          )}
+        </section>
+      )}
 
       {pinnedMessage && (
         <div className={`pinned-banner${pinCollapsed ? ' collapsed' : ''}`}>
@@ -354,7 +440,7 @@ export default function ChatWindow({
               type="button"
             >
               <strong>Pinned message · {pinnedMessage.sender}</strong>
-              <span>{pinnedMessage.text}</span>
+              <span>{pinnedMessage.locked ? '🔒 Encrypted message' : pinnedMessage.text}</span>
             </button>
           )}
           <button aria-label={pinCollapsed ? 'Expand pinned message' : 'Collapse pinned message'} className="pin-collapse" onClick={() => setPinCollapsed((collapsed) => !collapsed)} type="button">
@@ -457,7 +543,7 @@ export default function ChatWindow({
             maxLength={4000}
             onChange={handleDraftChange}
             onKeyDown={handleKeyDown}
-            placeholder="Write a message"
+            placeholder={vaultEnabled ? 'Write an encrypted message' : 'Write a message'}
             ref={composerRef}
             rows={1}
             value={draft}

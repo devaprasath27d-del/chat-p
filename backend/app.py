@@ -530,6 +530,7 @@ def on_send_message(data):
         return {"error": "Not authorized"}
     room, text = data.get("room"), data.get("text", "")
     reply_to_id = data.get("reply_to_id")
+    vault = data.get("vault") is True
     if not isinstance(room, str) or not isinstance(text, str):
         return {"error": "Room and message are required"}
     room, text = room.strip(), text.strip()
@@ -541,8 +542,11 @@ def on_send_message(data):
         return {"error": str(attachment_error)}
     if room_members.get(room, {}).get(request.sid) != username:
         return {"error": "Join the conversation before sending messages"}
-    if (not text and not attachments) or len(text) > 4000:
+    max_text_length = 24000 if vault else 4000
+    if (not text and not attachments) or len(text) > max_text_length:
         return {"error": "Messages must be between 1 and 4000 characters"}
+    if vault and text and not text.startswith("vault1:"):
+        return {"error": "Vault messages must be encrypted in the browser"}
     if reply_to_id is not None and (
         isinstance(reply_to_id, bool)
         or not isinstance(reply_to_id, int)
@@ -556,7 +560,7 @@ def on_send_message(data):
     if not recipients:
         recipients = set(user_sids)
     try:
-        message_id = save_message(room, username, text, timestamp, reply_to_id, recipients, attachments)
+        message_id = save_message(room, username, text, timestamp, reply_to_id, recipients, attachments, vault=vault)
     except Exception:
         app.logger.exception("Could not save chat message")
         return {"error": "Message could not be saved. Please try again"}
@@ -575,12 +579,19 @@ def on_send_message(data):
         "reply_to_id": reply_to_id,
         "reply_sender": reply["sender"] if reply else None,
         "reply_text": reply["text"] if reply else None,
+        "reply_encrypted": bool(reply.get("encrypted")) if reply else False,
+        "encrypted": vault,
         "reactions": [],
         "attachments": fetch_message_attachments(message_id),
     }
     emit("receive_message", message, to=room)
     _publish_statuses(room, delivery_statuses)
-    _broadcast_conversation_activity(room, username, message_id, text or "Sent an attachment")
+    _broadcast_conversation_activity(
+        room,
+        username,
+        message_id,
+        "Encrypted message" if vault else (text or "Sent an attachment"),
+    )
     return {"message_id": message_id}
 
 

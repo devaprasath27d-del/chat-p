@@ -13,6 +13,16 @@ import SettingsPage from './SettingsPage';
 import FriendRequestsPage from './FriendRequestsPage';
 import GroupsPage from './GroupsPage';
 import CallsPage from './CallsPage';
+import {
+  bytesToBase64,
+  decryptBytes,
+  decryptText,
+  deriveVaultKey,
+  encryptBytes,
+  encryptText,
+  getVaultKey,
+  removeVaultKey,
+} from './vault';
 
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -148,7 +158,11 @@ function App() {
   const [pinnedMessages, setPinnedMessages] = useState({});
   const [copyNotice, setCopyNotice] = useState('');
   const [call, setCall] = useState(null);
+  const [vaultKey, setVaultKey] = useState(null);
+  const [vaultRoom, setVaultRoom] = useState('');
   const copyNoticeTimeoutRef = useRef(null);
+  const vaultKeyRef = useRef(null);
+  const vaultRoomRef = useRef('');
 
   const socketRef = useRef(null);
   const callRef = useRef(null);
@@ -335,8 +349,37 @@ function App() {
   }, []);
 
   const hydrateMessage = useCallback(async (message) => {
-    if (!message.attachments?.length) return message;
-    const attachments = await Promise.all(message.attachments.map(async (attachment) => {
+    const key = vaultRoomRef.current === message.room ? vaultKeyRef.current : null;
+    const next = { ...message };
+    if (next.encrypted) {
+      if (key && next.text) {
+        try {
+          next.text = await decryptText(key, next.text);
+        } catch {
+          next.text = '';
+          next.locked = true;
+        }
+      } else if (next.text) {
+        next.text = '';
+        next.locked = true;
+      }
+    }
+    if (next.reply_to_id != null && next.reply_encrypted) {
+      if (key && next.reply_text) {
+        try {
+          next.reply_text = await decryptText(key, next.reply_text);
+        } catch {
+          next.reply_text = '';
+          next.reply_locked = true;
+        }
+      } else if (next.reply_text) {
+        next.reply_text = '';
+        next.reply_locked = true;
+      }
+    }
+    if (!next.attachments?.length) return next;
+    const attachments = await Promise.all(next.attachments.map(async (attachment) => {
+      if (next.encrypted && !key) return { ...attachment, preview_url: '', locked: true };
       const cachedUrl = attachmentUrlCacheRef.current.get(attachment.attachment_id);
       if (cachedUrl) return { ...attachment, preview_url: cachedUrl };
       try {
@@ -344,21 +387,46 @@ function App() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!response.ok) return { ...attachment, preview_url: '' };
-        const objectUrl = URL.createObjectURL(await response.blob());
+        let blob = await response.blob();
+        if (next.encrypted) {
+          const plain = await decryptBytes(key, new Uint8Array(await blob.arrayBuffer()));
+          blob = new Blob([plain], { type: attachment.mime_type });
+        }
+        const objectUrl = URL.createObjectURL(blob);
         attachmentUrlCacheRef.current.set(attachment.attachment_id, objectUrl);
         attachmentObjectUrlsRef.current.add(objectUrl);
         return { ...attachment, preview_url: objectUrl };
       } catch {
-        return { ...attachment, preview_url: '' };
+        return { ...attachment, preview_url: '', locked: Boolean(next.encrypted) };
       }
     }));
-    return { ...message, attachments };
+    return { ...next, attachments };
   }, [token]);
 
   const hydrateMessages = useCallback(
     (items) => Promise.all(items.map(hydrateMessage)),
     [hydrateMessage],
   );
+
+  const decryptRoomPinned = useCallback(async (room, pinned) => {
+    if (!pinned) return null;
+    const next = { ...pinned };
+    if (next.encrypted) {
+      const key = vaultRoomRef.current === room ? vaultKeyRef.current : null;
+      if (key && next.text) {
+        try {
+          next.text = await decryptText(key, next.text);
+        } catch {
+          next.text = '';
+          next.locked = true;
+        }
+      } else {
+        next.text = '';
+        next.locked = true;
+      }
+    }
+    return next;
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('reishi-theme', theme);
@@ -420,15 +488,32 @@ function App() {
     }, 2000);
   }, [activeRoom, stopTyping]);
 
+  const decorateConversations = useCallback(async (items) => Promise.all(items.map(async (item) => {
+    if (!item.last_encrypted) return item;
+    let key = null;
+    try {
+      key = await getVaultKey(item.room);
+    } catch {
+      key = null;
+    }
+    if (!key || !item.last_message) return { ...item, last_message: '', preview_locked: true };
+    try {
+      return { ...item, last_message: await decryptText(key, item.last_message), preview_locked: false };
+    } catch {
+      return { ...item, last_message: '', preview_locked: true };
+    }
+  })), []);
+
   const refreshConversations = useCallback(async () => {
     if (!token) return [];
-    const items = await apiRequest('/api/conversations', token);
+    const rawItems = await apiRequest('/api/conversations', token);
+    const items = await decorateConversations(rawItems);
     setConversations(items);
     setActiveRoom((current) => items.some((item) => item.room === current)
       ? current
       : items[0]?.room || '');
     return items;
-  }, [token]);
+  }, [decorateConversations, token]);
 
   const refreshFriendRequests = useCallback(async () => {
     if (!token) return [];
@@ -460,6 +545,10 @@ function App() {
     setConversations([]);
     setFriendRequests([]);
     setMessages([]);
+    vaultKeyRef.current = null;
+    vaultRoomRef.current = '';
+    setVaultKey(null);
+    setVaultRoom('');
     setDirectoryUsers([]);
     setActiveRoom('');
     setOnlineUsers([]);
@@ -473,6 +562,71 @@ function App() {
     attachmentObjectUrlsRef.current.clear();
     attachmentUrlCacheRef.current.clear();
   }, [activeRoom, stopTyping]);
+
+  const reloadRoomMessages = useCallback(async (room = roomRef.current) => {
+    if (!room || !token) return;
+    try {
+      const rawItems = await apiRequest(`/api/messages/${encodeURIComponent(room)}`, token);
+      const items = await hydrateMessages(rawItems);
+      if (roomRef.current === room) setMessages(items);
+    } catch (reloadError) {
+      if (reloadError.status === 401 || reloadError.status === 422) logout();
+      else setError(reloadError.message);
+    }
+  }, [hydrateMessages, logout, token]);
+
+  const handleEnableVault = useCallback(async (passphrase) => {
+    const room = roomRef.current;
+    if (!room) return false;
+    const phrase = typeof passphrase === 'string' ? passphrase : '';
+    if (phrase.trim().length < 8) {
+      setError('Use a vault passphrase of at least 8 characters.');
+      return false;
+    }
+    try {
+      const key = await deriveVaultKey(room, phrase);
+      if (roomRef.current !== room) return false;
+      vaultKeyRef.current = key;
+      vaultRoomRef.current = room;
+      setVaultKey(key);
+      setVaultRoom(room);
+      setError('');
+      await reloadRoomMessages(room);
+      try {
+        const pinned = await apiRequest(`/api/pinned/${encodeURIComponent(room)}`, token);
+        const pinnedView = await decryptRoomPinned(room, pinned);
+        if (pinnedView) setPinnedMessages((items) => ({ ...items, [room]: pinnedView }));
+      } catch {
+        // No pinned message, or it could not be read.
+      }
+      refreshConversations().catch(() => {});
+      return true;
+    } catch {
+      setError('The Private Vault could not be unlocked in this browser.');
+      return false;
+    }
+  }, [decryptRoomPinned, refreshConversations, reloadRoomMessages, token]);
+
+  const handleLockVault = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room) return;
+    vaultKeyRef.current = null;
+    vaultRoomRef.current = '';
+    setVaultKey(null);
+    setVaultRoom(room);
+    try {
+      await removeVaultKey(room);
+    } catch {
+      // The key may not be stored in this browser.
+    }
+    setPinnedMessages((items) => {
+      const pinned = items[room];
+      if (!pinned) return items;
+      return { ...items, [room]: { ...pinned, text: pinned.encrypted ? '' : pinned.text, locked: Boolean(pinned.encrypted) } };
+    });
+    await reloadRoomMessages(room);
+    refreshConversations().catch(() => {});
+  }, [refreshConversations, reloadRoomMessages]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -557,6 +711,7 @@ function App() {
     if (!token) return undefined;
     let active = true;
     apiRequest('/api/conversations', token)
+      .then((rawItems) => decorateConversations(rawItems))
       .then((items) => {
         if (!active) return;
         setConversations(items);
@@ -570,7 +725,7 @@ function App() {
         else setError(loadError.message);
       });
     return () => { active = false; };
-  }, [logout, token]);
+  }, [decorateConversations, logout, token]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -732,7 +887,9 @@ function App() {
     });
     socket.on('pinned_message', ({ room, pinned_message: pinnedMessage } = {}) => {
       if (!room) return;
-      setPinnedMessages((items) => ({ ...items, [room]: pinnedMessage || null }));
+      decryptRoomPinned(room, pinnedMessage).then((view) => {
+        setPinnedMessages((items) => ({ ...items, [room]: view }));
+      });
     });
     socket.on('conversation_activity', () => {
       refreshConversations().catch((loadError) => setError(loadError.message));
@@ -753,11 +910,13 @@ function App() {
       socketRef.current = null;
       joinedRoomRef.current = '';
     };
-  }, [currentUser, hydrateMessage, refreshConversations, refreshFriendRequestHistory, refreshFriendRequests, stopCall, token]);
+  }, [currentUser, decryptRoomPinned, hydrateMessage, refreshConversations, refreshFriendRequestHistory, refreshFriendRequests, stopCall, token]);
 
   useEffect(() => {
     roomRef.current = activeRoom;
     loadedLastMessageRef.current = null;
+    vaultKeyRef.current = null;
+    vaultRoomRef.current = '';
     if (!token || !activeRoom) return undefined;
 
     let active = true;
@@ -768,8 +927,30 @@ function App() {
       socket.emit('leave', { room: previousRoom });
       joinedRoomRef.current = '';
     }
-    apiRequest(`/api/messages/${encodeURIComponent(activeRoom)}`, token, { signal: controller.signal })
-      .then(async (rawItems) => {
+
+    const loadRoom = async () => {
+      let key = null;
+      try {
+        key = await getVaultKey(activeRoom);
+      } catch {
+        key = null;
+      }
+      if (!active) return;
+      vaultKeyRef.current = key;
+      vaultRoomRef.current = key ? activeRoom : '';
+      setVaultRoom(activeRoom);
+      setVaultKey(key);
+
+      try {
+        const pinned = await apiRequest(`/api/pinned/${encodeURIComponent(activeRoom)}`, token, { signal: controller.signal });
+        const pinnedView = await decryptRoomPinned(activeRoom, pinned);
+        if (active) setPinnedMessages((items) => ({ ...items, [activeRoom]: pinnedView }));
+      } catch (pinError) {
+        if (active && pinError.name !== 'AbortError' && pinError.status !== 404) setError(pinError.message);
+      }
+
+      try {
+        const rawItems = await apiRequest(`/api/messages/${encodeURIComponent(activeRoom)}`, token, { signal: controller.signal });
         const items = await hydrateMessages(rawItems);
         if (!active) return;
         setMessages(items);
@@ -787,28 +968,19 @@ function App() {
             if (latestId != null) currentSocket.emit('mark_read', { room: activeRoom, message_id: latestId });
           });
         }
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!active || loadError.name === 'AbortError') return;
         if (loadError.status === 401 || loadError.status === 422) logout();
         else setError(loadError.message);
-      });
+      }
+    };
+    loadRoom();
+
     return () => {
       active = false;
       controller.abort();
     };
-  }, [activeRoom, hydrateMessages, logout, token]);
-
-  useEffect(() => {
-    if (!token || !activeRoom) return undefined;
-    let active = true;
-    apiRequest(`/api/pinned/${encodeURIComponent(activeRoom)}`, token)
-      .then((pinnedMessage) => {
-        if (active) setPinnedMessages((items) => ({ ...items, [activeRoom]: pinnedMessage }));
-      })
-      .catch((loadError) => { if (active && loadError.status !== 404) setError(loadError.message); });
-    return () => { active = false; };
-  }, [activeRoom, token]);
+  }, [activeRoom, decryptRoomPinned, hydrateMessages, logout, token]);
 
   const handleSelectConversation = (conversation) => {
     setProfileOpen(false);
@@ -915,16 +1087,39 @@ function App() {
       setError('Reconnecting. Your message has not been sent.');
       return false;
     }
+    const room = activeRoom;
+    const vaultEnabled = Boolean(vaultKeyRef.current && vaultRoomRef.current === room);
+    let outgoingText = text;
     let attachments;
     try {
-      attachments = await Promise.all(files.map(encodeAttachment));
+      if (vaultEnabled) {
+        const key = vaultKeyRef.current;
+        const totalBytes = files.reduce((total, file) => total + file.size, 0);
+        if (files.some((file) => file.size > 4 * 1024 * 1024 - 128) || totalBytes > 8 * 1024 * 1024 - 128 * files.length) {
+          throw new Error('Encrypted attachments are limited to 4 MB each and 8 MB total.');
+        }
+        attachments = await Promise.all(files.map(async (file) => ({
+          filename: file.name,
+          mime_type: file.type,
+          data: bytesToBase64(await encryptBytes(key, await file.arrayBuffer())),
+        })));
+        outgoingText = text.trim() ? await encryptText(key, text) : '';
+      } else {
+        attachments = await Promise.all(files.map(encodeAttachment));
+      }
     } catch (sendError) {
       setError(sendError.message);
       return false;
     }
     stopTyping(activeRoom);
     return new Promise((resolve) => {
-      socket.emit('send_message', { room: activeRoom, text, reply_to_id: replyToId, attachments }, (result) => {
+      const currentSocket = socketRef.current;
+      if (!currentSocket?.connected) {
+        setError('Reconnecting. Your message has not been sent.');
+        resolve(false);
+        return;
+      }
+      currentSocket.emit('send_message', { room, text: outgoingText, reply_to_id: replyToId, attachments, vault: vaultEnabled }, (result) => {
         if (result?.error) {
           setError(result.error);
           resolve(false);
@@ -1061,7 +1256,8 @@ function App() {
       setCommandUsers([]);
       setError('');
       try {
-        setConversations(await apiRequest('/api/conversations', result.token));
+        const rawConversations = await apiRequest('/api/conversations', result.token);
+        setConversations(await decorateConversations(rawConversations));
       } catch (refreshError) {
         setError(`Username changed, but conversations could not refresh: ${refreshError.message}`);
       }
@@ -1308,6 +1504,9 @@ function App() {
             replyTarget={replyTarget}
             pinnedMessage={pinnedMessages[activeRoom] || null}
             typingUsers={typingUsers}
+            vaultEnabled={Boolean(vaultKey && vaultRoom === activeRoom)}
+            onEnableVault={handleEnableVault}
+            onLockVault={handleLockVault}
           />
         )}
         {infoOpen && !profileOpen && !requestsOpen && !groupsOpen && !callsOpen && !contactProfileUsername && (
