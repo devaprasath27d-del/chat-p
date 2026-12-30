@@ -22,7 +22,7 @@ jobs:
             platform: ubuntu-22.04
             args: '--bundles deb,appimage'
           - name: macOS
-            platform: macos-latest
+            platform: macos-15-intel
             args: '--target universal-apple-darwin --bundles app,dmg'
           - name: Windows
             platform: windows-latest
@@ -52,7 +52,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Add macOS Rust targets
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-15-intel'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Cache Rust build files
