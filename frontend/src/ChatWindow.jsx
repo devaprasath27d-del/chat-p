@@ -272,7 +272,8 @@ export default function ChatWindow({
     try {
       const enabled = await onEnableVault(vaultPassphrase);
       if (enabled) setVaultPassphrase('');
-      else setVaultError('The vault could not be unlocked.');
+      else if (messages.some((message) => message.encrypted)) setVaultError('Wrong passphrase. Check it and try again.');
+      else setVaultError('The vault could not be turned on.');
     } catch {
       setVaultError('The vault could not be unlocked in this browser.');
     } finally {
