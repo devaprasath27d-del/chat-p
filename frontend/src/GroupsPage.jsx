@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 export default function GroupsPage({ conversations, onBack, onCreateGroup, onOpenGroup }) {
   const [groupName, setGroupName] = useState('');
   const [isCreating, setIsCreating] = useState(false);

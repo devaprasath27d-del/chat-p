@@ -146,6 +146,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .friend-request-status.pending { color: var(--accent); }
 .friend-request-status.accepted { color: var(--success); }
 .friend-request-history-empty { margin:   0; padding: 24px; color: var(--muted); font-size: 12px; text-align: center; }
+.calls-page .profile-content { display: grid; align-content: start; gap: 20px; }
+.calls-page .profile-header > div { display: grid; gap: 4px; }
+.calls-page .profile-header .eyebrow { margin: 0; }
+.calls-page .profile-header .calls-intro { margin: 0; color: var(--muted); font-size: 11px; font-weight: 450; letter-spacing: 0; }
+.calls-page .calls-content { width: min(900px, 100%); }
+.calls-actions { display: flex; gap: 7px; }
+.calls-actions button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--accent); background: var(--surface); cursor: pointer; }
+.calls-actions button:hover { background: var(--surface-hover); }
+.calls-actions svg { width: 17px; height: 17px; }
+.calls-time { flex: 0 0 auto; color: var(--faint); font-size: 10px; }
+.call-history-status { color: var(--accent); font-size: 16px; }
+.call-history-status.missed { color: #c66d75; }
 .friend-requests-page .friend-request-actions { margin-left: 4px; }
 .friend-requests-page .friend-request-actions button { padding: 8px 11px; font-size: 10px; }
 .profile-page { overflow-y: auto; }
@@ -598,6 +610,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   .sidebar-pane, .chat-window { grid-column: 1; grid-row: 1; }
   .messenger-shell.show-chat .sidebar-pane, .messenger-shell.show-sidebar .chat-window { display: none; }
   .messenger-shell.show-sidebar .sidebar-pane, .messenger-shell.show-chat .chat-window { display: flex; }
+  .calls-page { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 0; overflow-y: auto; background: var(--pane); }
+  .calls-page .profile-header { min-height: 72px; padding: 14px 18px; }
+  .calls-page .calls-back { display: grid; flex: 0 0 auto; }
+  .calls-page .calls-content { width: 100%; padding: 16px 12px max(24px, env(safe-area-inset-bottom)); gap: 14px; }
+  .calls-page .friend-request-history-item { min-height: 68px; gap: 9px; padding: 10px 12px; }
+  .calls-page .friend-request-history-copy { flex: 1; }
+  .calls-page .calls-time { max-width: 82px; font-size: 9px; text-align: right; }
+  .calls-actions { gap: 5px; }
+  .calls-actions button { width: 32px; height: 32px; }
   .mobile-back { display: block; }
   .chat-menu-button { display: grid; }
   .chat-menu-button { width: 34px; }
