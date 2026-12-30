@@ -378,7 +378,6 @@ def delete_user(username):
         cursor.close()
         connection.close()
 
-
 def update_user_profile(username, new_username, bio):
     connection = get_db_connection()
     cursor = _cursor(connection)
