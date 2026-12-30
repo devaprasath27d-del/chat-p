@@ -307,6 +307,10 @@ export default function ChatWindow({
           : 'offline'
       : `${onlineUsers.length} online`;
 
+  const hasPlaintextHistory = messages.some((message) => !message.encrypted);
+  const hasEncryptedHistory = messages.some((message) => message.encrypted);
+  const vaultAvailableToStart = !hasPlaintextHistory;
+
   const renderedMessages = messages.map((message, index) => {
     const date = getMessageDate(message.timestamp);
     const previousMessage = messages[index - 1];
@@ -329,6 +333,7 @@ export default function ChatWindow({
           onReply={onReply}
           onPin={onPinMessage}
           pinned={pinnedMessage?.message_id === message.message_id}
+          markPlainText={Boolean(vaultEnabled) || hasEncryptedHistory}
         />
       </li>
     );
@@ -400,17 +405,17 @@ export default function ChatWindow({
             <>
               <div className="vault-panel-copy">
                 <strong>Private Vault is on</strong>
-                <p>New messages and attachments are encrypted in this browser. The server stores only ciphertext. The key is saved in this browser, for this conversation only.</p>
+                <p>Every message you send in this chat is encrypted in this browser. The server stores only ciphertext, and each encrypted message shows a 🔒 Encrypted badge. The key is saved in this browser, for this conversation only.</p>
               </div>
               <button className="vault-action" disabled={vaultBusy} onClick={lockVault} type="button">
                 {vaultBusy ? 'Locking…' : 'Lock vault'}
               </button>
             </>
-          ) : (
+          ) : hasEncryptedHistory ? (
             <form className="vault-panel-form" onSubmit={submitVault}>
               <div className="vault-panel-copy">
-                <strong>Turn on the Private Vault</strong>
-                <p>Set a passphrase for this conversation and share it with the other person yourself. Reishi cannot read it or recover it. If they already set a vault, enter the same passphrase to unlock it.</p>
+                <strong>Unlock the Private Vault</strong>
+                <p>This conversation uses the Private Vault. Enter the passphrase to read its messages. The key is saved in this browser, for this conversation only.</p>
               </div>
               <input
                 aria-label="Vault passphrase"
@@ -426,6 +431,31 @@ export default function ChatWindow({
               </button>
               {vaultError && <p className="vault-error" role="alert">{vaultError}</p>}
             </form>
+          ) : vaultAvailableToStart ? (
+            <form className="vault-panel-form" onSubmit={submitVault}>
+              <div className="vault-panel-copy">
+                <strong>Turn on the Private Vault</strong>
+                <p>Set a passphrase for this conversation and share it with the other person yourself. Reishi cannot read it or recover it. Every message in this chat will be encrypted.</p>
+              </div>
+              <input
+                aria-label="Vault passphrase"
+                autoComplete="off"
+                className="vault-passphrase"
+                onChange={(event) => { setVaultPassphrase(event.target.value); setVaultError(''); }}
+                placeholder="Vault passphrase (8+ characters)"
+                type="password"
+                value={vaultPassphrase}
+              />
+              <button className="vault-action" disabled={vaultBusy || vaultPassphrase.trim().length < 8} type="submit">
+                {vaultBusy ? 'Opening…' : 'Turn on vault'}
+              </button>
+              {vaultError && <p className="vault-error" role="alert">{vaultError}</p>}
+            </form>
+          ) : (
+            <div className="vault-panel-copy">
+              <strong>Private Vault is not available in this chat</strong>
+              <p>This conversation already has messages that are not encrypted. Turning on the vault now would not protect them, so it is blocked here. The Private Vault can only start in a chat with no earlier messages, such as a new group.</p>
+            </div>
           )}
         </section>
       )}
