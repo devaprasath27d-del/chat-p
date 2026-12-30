@@ -675,24 +675,6 @@ def create_group_room(room, created_by):
         connection.close()
 
 
-def vault_start_allowed(room):
-    connection = get_db_connection()
-    cursor = _cursor(connection)
-    _execute(
-        cursor,
-        "SELECT SUM(CASE WHEN is_vault = 0 THEN 1 ELSE 0 END) AS plain_count, "
-        "SUM(CASE WHEN is_vault = 1 THEN 1 ELSE 0 END) AS vault_count "
-        "FROM messages WHERE room = ?",
-        (room,),
-    )
-    row = _row_dict(cursor.fetchone()) or {}
-    cursor.close()
-    connection.close()
-    plain_count = int(row.get("plain_count") or 0)
-    vault_count = int(row.get("vault_count") or 0)
-    return not (plain_count > 0 and vault_count == 0)
-
-
 def message_exists_in_room(message_id, room):
     connection = get_db_connection()
     cursor = _cursor(connection)

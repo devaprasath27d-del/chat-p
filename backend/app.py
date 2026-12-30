@@ -46,7 +46,6 @@ from db import (
     touch_user,
     unpin_message,
     update_user_profile,
-    vault_start_allowed,
     verify_user,
 )
 

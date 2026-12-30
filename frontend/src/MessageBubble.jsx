@@ -31,7 +31,6 @@ export default function MessageBubble({
   onPin,
   pinned,
   onJumpToReply,
-  markPlainText = false,
 }) {
   return (
     <article id={`message-${message.message_id}`} className={`message-row${isOwn ? ' own-message' : ''}${groupStart ? ' group-start' : ''}`}>
@@ -65,11 +64,6 @@ export default function MessageBubble({
           ))}
           <footer className="message-meta">
             <time dateTime={message.timestamp}>{formatMessageTime(message.timestamp)}</time>
-            {message.encrypted ? (
-              <span className="message-vault-badge" title="This message is encrypted in the browser. The server stores only ciphertext.">🔒 Encrypted</span>
-            ) : markPlainText ? (
-              <span className="message-plain-badge" title="This message is not encrypted.">Not encrypted</span>
-            ) : null}
             {isOwn && <Receipt status={message.status || 'sent'} />}
             <button
               aria-label={isOwn ? 'Delete message' : 'You can only delete your own messages'}

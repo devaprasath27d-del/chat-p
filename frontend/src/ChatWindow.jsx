@@ -268,10 +268,6 @@ export default function ChatWindow({
           : 'offline'
       : `${onlineUsers.length} online`;
 
-  const hasPlaintextHistory = messages.some((message) => !message.encrypted);
-  const hasEncryptedHistory = messages.some((message) => message.encrypted);
-  const vaultAvailableToStart = !hasPlaintextHistory;
-
   const renderedMessages = messages.map((message, index) => {
     const date = getMessageDate(message.timestamp);
     const previousMessage = messages[index - 1];
@@ -294,7 +290,6 @@ export default function ChatWindow({
           onReply={onReply}
           onPin={onPinMessage}
           pinned={pinnedMessage?.message_id === message.message_id}
-          markPlainText={Boolean(vaultEnabled) || hasEncryptedHistory}
         />
       </li>
     );

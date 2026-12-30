@@ -15,8 +15,7 @@ import GroupsPage from './GroupsPage';
 import CallsPage from './CallsPage';
 
 
-const DESKTOP_DEFAULT_API_URL = window.__TAURI_INTERNALS__ ? 'http://127.0.0.1:5000' : '';
-const BACKEND_URL = (import.meta.env.VITE_API_URL || DESKTOP_DEFAULT_API_URL).replace(/\/+$/, '');
+const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
@@ -476,102 +475,6 @@ function App() {
     attachmentUrlCacheRef.current.clear();
   }, [activeRoom, stopTyping]);
 
-
-  const reloadRoomMessages = useCallback(async (room = roomRef.current) => {
-    if (!room || !token) return;
-    try {
-      const rawItems = await apiRequest(`/api/messages/${encodeURIComponent(room)}`, token);
-      const items = await hydrateMessages(rawItems);
-      if (roomRef.current === room) setMessages(items);
-    } catch (reloadError) {
-      if (reloadError.status === 401 || reloadError.status === 422) logout();
-      else setError(reloadError.message);
-    }
-  }, [hydrateMessages, logout, token]);
-
-  const handleEnableVault = useCallback(async (passphrase) => {
-    const room = roomRef.current;
-    if (!room) return false;
-    const phrase = typeof passphrase === 'string' ? passphrase : '';
-    if (phrase.trim().length < 8) {
-      setError('Use a vault passphrase of at least 8 characters.');
-      return false;
-    }
-    try {
-      const key = await deriveVaultKey(room, phrase);
-      if (roomRef.current !== room) return false;
-      let rawMessages = [];
-      try {
-        rawMessages = await apiRequest(`/api/messages/${encodeURIComponent(room)}`, token);
-      } catch (loadError) {
-        if (loadError.status === 401 || loadError.status === 422) logout();
-        else setError(loadError.message);
-        return false;
-      }
-      const encryptedMessages = rawMessages.filter((item) => item.encrypted);
-      const textSample = encryptedMessages.find((item) => isVaultPayload(item.text));
-      const attachmentSample = encryptedMessages
-        .flatMap((item) => item.attachments || [])
-        .find((attachment) => attachment && attachment.url);
-      if (textSample || attachmentSample) {
-        try {
-          if (textSample) {
-            await decryptText(key, textSample.text);
-          } else {
-            const response = await fetch(`${BACKEND_URL}${attachmentSample.url}`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!response.ok) throw new Error('Could not read the encrypted attachment');
-            await decryptBytes(key, new Uint8Array(await response.arrayBuffer()));
-          }
-        } catch {
-          setError('That passphrase cannot unlock this conversation.');
-          return false;
-        }
-      }
-      if (roomRef.current !== room) return false;
-      await saveVaultKey(room, key);
-      vaultKeyRef.current = key;
-      vaultRoomRef.current = room;
-      setVaultKey(key);
-      setVaultRoom(room);
-      setError('');
-      await reloadRoomMessages(room);
-      try {
-        const pinned = await apiRequest(`/api/pinned/${encodeURIComponent(room)}`, token);
-        const pinnedView = await decryptRoomPinned(room, pinned);
-        if (pinnedView) setPinnedMessages((items) => ({ ...items, [room]: pinnedView }));
-      } catch {
-        // No pinned message, or it could not be read.
-      }
-      refreshConversations().catch(() => {});
-      return true;
-    } catch {
-      setError('The Private Vault could not be unlocked in this browser.');
-      return false;
-    }
-  }, [decryptRoomPinned, logout, refreshConversations, reloadRoomMessages, token]);
-
-  const handleLockVault = useCallback(async () => {
-    const room = roomRef.current;
-    if (!room) return;
-    vaultKeyRef.current = null;
-    vaultRoomRef.current = '';
-    setVaultKey(null);
-    setVaultRoom(room);
-    try {
-      await removeVaultKey(room);
-    } catch {
-      // The key may not be stored in this browser.
-    }
-    setPinnedMessages((items) => {
-      const pinned = items[room];
-      if (!pinned) return items;
-      return { ...items, [room]: { ...pinned, text: pinned.encrypted ? '' : pinned.text, locked: Boolean(pinned.encrypted) } };
-    });
-    await reloadRoomMessages(room);
-    refreshConversations().catch(() => {});
-  }, [refreshConversations, reloadRoomMessages]);
 
   useEffect(() => {
     if (!token) return undefined;
