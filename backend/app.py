@@ -17,6 +17,7 @@ from werkzeug.utils import secure_filename
 import hashlib, hmac, json, os, urllib.request
 from flask import request, session, jsonify, abort
 import db, gate, diff_parser
+from flask_jwt_extended import verify_jwt_in_request
 
 db.init_review_schema()
 
@@ -711,8 +712,11 @@ def on_disconnect(reason=None):
         _publish_user_presence(username, False, last_seen)
         
         
+
+
 def uid():
-    return session.get("user_id") or abort(401)
+    verify_jwt_in_request()
+    return get_jwt_identity()
 
 def publish(room_id, event, data):
     socketio.emit(event, data, to=f"room:{room_id}")
