@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from pathlib import Path
 from dotenv import load_dotenv
+from contextlib import contextmanager
+
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
@@ -1126,3 +1128,51 @@ def get_conversations(username, default_rooms):
     cursor.close()
     connection.close()
     return conversations
+
+@contextmanager
+def tx():
+    conn = get_db_connection()
+    try:
+        conn.start_transaction()
+        cur = conn.cursor(dictionary=True)
+        yield cur
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+SCHEMA = [
+ """CREATE TABLE IF NOT EXISTS review_rooms (id INT AUTO_INCREMENT PRIMARY KEY,
+    kind VARCHAR(16), repo_full_name VARCHAR(200), external_number INT, title VARCHAR(500),
+    head_sha CHAR(40), status VARCHAR(32) DEFAULT 'needs_review',
+    priority VARCHAR(16) DEFAULT 'normal', assignee_id INT NULL, driver_id INT NULL,
+    UNIQUE KEY (kind, repo_full_name, external_number))""",
+ """CREATE TABLE IF NOT EXISTS diff_files (id INT AUTO_INCREMENT PRIMARY KEY, room_id INT,
+    commit_sha CHAR(40), file_path VARCHAR(700), change_type CHAR(1), patch_text LONGTEXT,
+    additions INT, deletions INT, KEY (room_id))""",
+ """CREATE TABLE IF NOT EXISTS review_threads (id INT AUTO_INCREMENT PRIMARY KEY, room_id INT,
+    file_path VARCHAR(700), side VARCHAR(5), line_number INT, line_content_hash CHAR(40),
+    is_blocker BOOLEAN DEFAULT 0, status VARCHAR(16) DEFAULT 'open',
+    created_by INT, resolved_by INT NULL, KEY (room_id))""",
+ "ALTER TABLE messages ADD COLUMN room_id INT NULL",
+ "ALTER TABLE messages ADD COLUMN thread_id INT NULL",
+]
+
+def init_review_schema():
+    with tx() as cur:
+        for sql in SCHEMA:
+            try:
+                cur.execute(sql)
+            except Exception as e:
+                if getattr(e, "errno", None) != 1060:  # column already exists
+                    raise
+
+def lock_room(cur, room_id):
+    cur.execute("SELECT * FROM review_rooms WHERE id=%s FOR UPDATE", (room_id,))
+    return cur.fetchone()
+
+def rows(cur, table, room_id):  # table is always a literal from our code
+    cur.execute(f"SELECT * FROM {table} WHERE room_id=%s ORDER BY id", (room_id,))
+    return cur.fetchall()

@@ -14,6 +14,12 @@ from flask_cors import CORS
 from flask_jwt_extended import JWTManager, create_access_token, decode_token, get_jwt_identity, jwt_required
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from werkzeug.utils import secure_filename
+import hashlib, hmac, json, os, urllib.request
+from flask import request, session, jsonify, abort
+import db, gate, diff_parser
+
+db.init_review_schema()
+
 
 from db import (
     create_friend_request,
@@ -703,6 +709,158 @@ def on_disconnect(reason=None):
         last_seen = _now()
         touch_user(username, last_seen)
         _publish_user_presence(username, False, last_seen)
+        
+        
+def uid():
+    return session.get("user_id") or abort(401)
+
+def publish(room_id, event, data):
+    socketio.emit(event, data, to=f"room:{room_id}")
+
+def fetch_pr_files(repo, number):  # webhooks carry no patches
+    out = []
+    for page in range(1, 31):
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/pulls/{number}/files?per_page=100&page={page}",
+            headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                     "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=15) as res:
+            batch = json.load(res)
+        out += batch
+        if len(batch) < 100:
+            break
+    return out
+
+@app.post("/api/webhooks/github")
+def github_webhook():
+    secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "").encode()
+    expected = "sha256=" + hmac.new(secret, request.get_data(), hashlib.sha256).hexdigest()
+    given = request.headers.get("X-Hub-Signature-256", "")
+    if not secret or not hmac.compare_digest(expected.encode(), given.encode()):
+        abort(401)
+    body = request.get_json(silent=True) or {}
+    action = body.get("action")
+    if (request.headers.get("X-GitHub-Event") != "pull_request"
+            or action not in ("opened", "synchronize", "reopened", "closed")):
+        return "", 204
+    pr, repo = body["pull_request"], body["repository"]["full_name"]
+    number, sha = pr["number"], pr["head"]["sha"]
+    files = fetch_pr_files(repo, number)
+    with db.tx() as cur:
+        cur.execute("""INSERT INTO review_rooms (kind,repo_full_name,external_number,title,head_sha)
+            VALUES ('pr',%s,%s,%s,%s) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)""",
+            (repo, number, pr["title"], sha))
+        room = db.lock_room(cur, cur.lastrowid)
+        status = room["status"]
+        if action == "closed":
+            status = "closed"
+        elif action == "reopened" or room["head_sha"] != sha:
+            status = "needs_review"
+        cur.execute("UPDATE review_rooms SET title=%s, head_sha=%s, status=%s WHERE id=%s",
+                    (pr["title"], sha, status, room["id"]))
+        cur.execute("DELETE FROM diff_files WHERE room_id=%s", (room["id"],))
+        parsed = []
+        for f in files:
+            patch = f.get("patch", "")
+            change = {"added": "A", "removed": "D"}.get(f["status"], "M")
+            cur.execute("""INSERT INTO diff_files (room_id,commit_sha,file_path,change_type,
+                patch_text,additions,deletions) VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                (room["id"], sha, f["filename"], change, patch, f["additions"], f["deletions"]))
+            parsed.append({"file_path": f["filename"],
+                           "hunks": diff_parser.parse_unified_patch(patch)})
+        changed = diff_parser.reconcile_threads_on_commit(
+            db.rows(cur, "review_threads", room["id"]), parsed)
+        for t in changed:
+            cur.execute("UPDATE review_threads SET status=%s, line_number=%s WHERE id=%s",
+                        (t["status"], t["line_number"], t["id"]))
+        result = gate.evaluate_merge_gate(db.rows(cur, "review_threads", room["id"]))
+    for t in changed:
+        publish(room["id"], "thread:updated", t)
+    publish(room["id"], "diff:updated", {"room_id": room["id"], "head_sha": sha})
+    publish(room["id"], "gate:updated", result)
+    return jsonify(ok=True)
+
+@app.get("/api/rooms/<int:room_id>/review")
+def get_review(room_id):
+    uid()
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM review_rooms WHERE id=%s", (room_id,))
+        room = cur.fetchone() or abort(404)
+        files = db.rows(cur, "diff_files", room_id)
+        threads = db.rows(cur, "review_threads", room_id)
+    for f in files:
+        f["hunks"] = diff_parser.parse_unified_patch(f["patch_text"])
+    return jsonify(room=room, files=files, threads=threads,
+                   gate=gate.evaluate_merge_gate(threads))
+
+@app.patch("/api/rooms/<int:room_id>")
+def triage(room_id):
+    uid()
+    body = request.get_json()
+    patch = {k: body[k] for k in ("status", "priority", "assignee_id") if k in body}
+    if not patch or patch.get("priority", "normal") not in ("low", "normal", "high", "urgent"):
+        abort(400)
+    with db.tx() as cur:
+        room = db.lock_room(cur, room_id) or abort(404)
+        if "status" in patch:
+            ok, error, result = gate.validate_room_transition(
+                room["status"], patch["status"], db.rows(cur, "review_threads", room_id))
+            if not ok:
+                return jsonify(error=error, gate=result), 409
+        for key, value in patch.items():  # keys come from the whitelist above
+            cur.execute(f"UPDATE review_rooms SET {key}=%s WHERE id=%s", (value, room_id))
+    publish(room_id, "diff:updated", {"room_id": room_id})  # clients reload
+    return jsonify(ok=True)
+
+@app.post("/api/rooms/<int:room_id>/threads")
+def create_thread(room_id):
+    user, b = uid(), request.get_json()
+    with db.tx() as cur:
+        room = db.lock_room(cur, room_id) or abort(404)  # serializes with approve
+        cur.execute("""INSERT INTO review_threads (room_id,file_path,side,line_number,
+            line_content_hash,is_blocker,created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+            (room_id, b["file_path"], b["side"], b["line_number"],
+             b["line_content_hash"], bool(b.get("is_blocker")), user))
+        thread_id = cur.lastrowid
+        if b.get("is_blocker") and room["status"] == "approved":
+            cur.execute("UPDATE review_rooms SET status='needs_review' WHERE id=%s", (room_id,))
+        result = gate.evaluate_merge_gate(db.rows(cur, "review_threads", room_id))
+    publish(room_id, "thread:created", {"id": thread_id, "room_id": room_id})
+    publish(room_id, "gate:updated", result)
+    return jsonify(id=thread_id), 201
+
+@app.post("/api/rooms/<int:room_id>/threads/<int:thread_id>/resolve")
+def resolve_thread(room_id, thread_id):
+    user = uid()
+    with db.tx() as cur:
+        db.lock_room(cur, room_id) or abort(404)
+        cur.execute("""UPDATE review_threads SET status='resolved', resolved_by=%s
+                       WHERE id=%s AND room_id=%s""", (user, thread_id, room_id))
+        result = gate.evaluate_merge_gate(db.rows(cur, "review_threads", room_id))
+    publish(room_id, "thread:updated", {"id": thread_id, "status": "resolved"})
+    publish(room_id, "gate:updated", result)
+    return jsonify(ok=True)
+
+@socketio.on("workspace:control")
+def workspace_control(data):
+    user, room_id, action = uid(), int(data["room_id"]), data.get("action")
+    with db.tx() as cur:
+        room = db.lock_room(cur, room_id)
+        if not room or not gate.can_control_workspace(room, user, action):
+            return {"error": "Not allowed"}
+        driver = None if action == "release" else user
+        cur.execute("UPDATE review_rooms SET driver_id=%s WHERE id=%s", (driver, room_id))
+    publish(room_id, "workspace:driver_changed", {"driver_id": driver})
+
+@socketio.on("workspace:spotlight")
+def workspace_spotlight(data):
+    user, room_id = uid(), int(data["room_id"])
+    with db.tx() as cur:
+        cur.execute("SELECT driver_id FROM review_rooms WHERE id=%s", (room_id,))
+        room = cur.fetchone()
+    if room and room["driver_id"] == user:
+        publish(room_id, "workspace:spotlighted",
+                {k: data.get(k) for k in ("file_path", "side", "line")})
 
 
 if __name__ == "__main__":

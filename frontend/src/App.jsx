@@ -15,6 +15,7 @@ import GroupsPage from './GroupsPage';
 import CallsPage from './CallsPage';
 
 
+
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 async function apiRequest(path, token, options = {}) {
@@ -1208,7 +1209,6 @@ function App() {
           mobileOpen={mobileMenuOpen}
           onCloseMobileMenu={() => setMobileMenuOpen(false)}
         />
-
 
 
         <Sidebar
